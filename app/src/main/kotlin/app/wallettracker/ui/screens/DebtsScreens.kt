@@ -312,12 +312,7 @@ private fun SettleDialog(
     val name = data.personById[d.personId]?.name.orEmpty()
     val owesMe = d.direction == DebtDirection.OWED_TO_ME
     val remaining = data.debtRemaining(d).takeIf { it > 0 } ?: d.amount
-    // The account the money most likely went to: the shared purchase's, else the latest one in the debt's currency.
-    val origin = d.originTxnId?.let { data.txnById[it] }
-    val defaultAcc = (origin?.accountId ?: origin?.splits?.maxByOrNull { it.amount }?.accountId)?.takeIf { id -> data.activeAccounts.any { it.id == id } }
-        ?: data.transactions.firstOrNull { t -> t.accountId != null && data.accountById[t.accountId]?.let { !it.archived && it.currency == d.currency } == true }?.accountId
-        ?: data.activeAccounts.firstOrNull { it.currency == d.currency }?.id
-        ?: data.activeAccounts.firstOrNull()?.id
+    val defaultAcc = settleDefaultAccount(data, d)
     var accountId by remember { mutableStateOf(defaultAcc) }
     val accCurrency = accountId?.let { data.accountById[it]?.currency } ?: d.currency
     // What's left, in the account's currency; empty (the user types it) when there's no rate to convert with.
@@ -351,7 +346,7 @@ private fun SettleDialog(
                 )
                 Text(stringResource(R.string.to_account), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    data.activeAccounts.forEach { a ->
+                    data.moneyAccounts.forEach { a ->
                         FilterChip(
                             selected = accountId == a.id,
                             onClick = {
@@ -746,4 +741,16 @@ fun SplitDialog(vm: AppViewModel, t: Txn, onDismiss: () -> Unit) {
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+/**
+ * The account the money most likely went to: the shared purchase's, else the latest one in the debt's currency.
+ * Only money accounts: a crypto account never takes a settlement.
+ */
+fun settleDefaultAccount(data: AppData, d: Debt): Long? {
+    val origin = d.originTxnId?.let { data.txnById[it] }
+    return (origin?.accountId ?: origin?.splits?.maxByOrNull { it.amount }?.accountId)?.takeIf { id -> data.moneyAccounts.any { it.id == id } }
+        ?: data.transactions.firstOrNull { t -> t.accountId != null && data.moneyAccounts.any { it.id == t.accountId && it.currency == d.currency } }?.accountId
+        ?: data.moneyAccounts.firstOrNull { it.currency == d.currency }?.id
+        ?: data.moneyAccounts.firstOrNull()?.id
 }

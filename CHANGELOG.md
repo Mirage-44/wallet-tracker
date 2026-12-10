@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.4.0
+
+Crypto accounts, contributed by GitH-Michael (pull request 7). Thank you!
+
+- **Crypto accounts**: a new account type, "Crypto". You type how many coins you hold (e.g. 0.015 BTC), and their value counts in your balance in euro. Each coin shows its amount, its price (typed by you, or downloaded with its date) and its value.
+- **Prices typed or downloaded**: type a coin's price yourself and nothing goes online. Leave it empty and "Update prices" downloads it, **only through Tor (Orbot), never directly**: from Kraken, or CoinGecko if Kraken fails. The request is always the same list of 8 coins (BTC, ETH, SOL, XMR, LINK, USDC, USDT, DAI), so it never says which coins you hold, and no wallet address is ever sent. Prices are also refreshed with "Update rates" and with the automatic rates schedule. Coins outside the list just need a typed price. The exchange-rate download works as before, with or without Tor.
+- **Buying and selling are transfers**: a crypto account can only be the other side of a transfer (one amount, in the other account's currency), so buys and sells stay out of your spending charts. A transfer doesn't change the coin amounts by itself: after saving, the app offers to open the coins so you can update them.
+- Crypto accounts are left out of imports, the statement check, settling credits and debts, refunds and recurring entries, which keep using your normal accounts.
+- Backups now include the coins (backup format 9). Older backups still restore; a backup made by this version can't be restored by older versions.
+
 ## 2.3.2
 
 - **Bigger number pad**: the digits are now by far the biggest keys (larger figures, three wide columns, smaller gaps), like a phone keyboard. Delete and ✓ sit in a narrow column on the right.

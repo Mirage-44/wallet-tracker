@@ -175,19 +175,34 @@ fun AccountEditScreen(vm: AppViewModel, accountId: Long, onClose: () -> Unit) {
     var feeText by rememberSaveable { mutableStateOf(existing?.foreignFeePct?.takeIf { it > 0 }?.let { app.wallettracker.ui.percentText(it) } ?: "") }
     val feePct = feeText.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it in 0.0..20.0 }
     var correcting by remember { mutableStateOf(false) }
+    var coins by remember { mutableStateOf(data.holdingsOf[accountId].orEmpty()) }
+    val isCrypto = type == AccountType.CRYPTO
 
     val start = Money.parseSigned(startText)
     val currencyOk = Money.isValidCurrency(currency)
     // A currency without an exchange rate needs one, so the total balance stays correct.
-    val needsRate = currency != data.mainCurrency && currency !in data.rates
-    val ok = name.isNotBlank() && currencyOk && start != null && (!needsRate || parseRate(rateText) != null) && (feeText.isBlank() || feePct != null)
+    val rateCurrency = if (isCrypto) "EUR" else currency
+    val needsRate = rateCurrency != data.mainCurrency && rateCurrency !in data.rates
+    val rateOk = !needsRate || parseRate(rateText) != null
+    val ok = name.isNotBlank() && isCrypto && rateOk || name.isNotBlank() && currencyOk && start != null && rateOk && (feeText.isBlank() || feePct != null)
 
     fun save() {
         if (!ok) {
             showErrors = true
             return
         }
-        if (needsRate) parseRate(rateText)?.let { vm.setRate(currency, it) }
+        if (needsRate) parseRate(rateText)?.let { vm.setRate(rateCurrency, it) }
+        if (isCrypto) {
+            vm.saveCryptoAccount(
+                Account(
+                    id = existing?.id ?: 0, name = name.trim(), currency = "EUR", startBalance = 0L, color = color,
+                    sort = existing?.sort ?: data.accounts.size, archived = archived, type = type,
+                ),
+                coins,
+            )
+            onClose()
+            return
+        }
         vm.saveAccount(
             Account(
                 id = existing?.id ?: 0, name = name.trim(), currency = currency.uppercase(), startBalance = start ?: 0L,
@@ -204,7 +219,12 @@ fun AccountEditScreen(vm: AppViewModel, accountId: Long, onClose: () -> Unit) {
         onSave = ::save,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AccountTypePicker(type, Color(color)) { type = it }
+            val types = when {
+                existing == null -> AccountType.entries
+                existing.isCrypto -> listOf(AccountType.CRYPTO)
+                else -> AccountType.entries - AccountType.CRYPTO
+            }
+            AccountTypePicker(type, Color(color), types) { type = it }
             Spacer(Modifier.width(12.dp))
             OutlinedTextField(
                 value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.name)) },
@@ -212,7 +232,8 @@ fun AccountEditScreen(vm: AppViewModel, accountId: Long, onClose: () -> Unit) {
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (isCrypto) CryptoCoinsSection(vm, coins, onPriced = { priced -> existing?.let { vm.saveDownloadedPrices(it.id, priced) } }) { coins = it }
+        if (!isCrypto) Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Label(stringResource(R.string.currency))
                 Text(Currencies.name(currency), style = MaterialTheme.typography.bodyMedium)
@@ -220,32 +241,34 @@ fun AccountEditScreen(vm: AppViewModel, accountId: Long, onClose: () -> Unit) {
             CurrencyButton(currency) { pickCurrency = true }
         }
         if (needsRate) {
-            RateField(data.mainCurrency, currency, rateText, isError = showErrors && parseRate(rateText) == null) { rateText = it }
+            RateField(data.mainCurrency, rateCurrency, rateText, isError = showErrors && parseRate(rateText) == null) { rateText = it }
         }
-        Label(stringResource(R.string.starting_balance))
-        SignedAmountField(startText, { startText = it }, Money.symbol(currency.takeIf { currencyOk } ?: "EUR"), Modifier.fillMaxWidth())
-        Text(stringResource(R.string.starting_balance_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (existing != null && balance != null) {
-            // Preview of the balance with the starting amount typed above (before saving).
-            val preview = balance + ((start ?: existing.startBalance) - existing.startBalance)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.current_balance), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                MoneyText(preview, existing.currency, fontWeight = FontWeight.SemiBold)
+        if (!isCrypto) {
+            Label(stringResource(R.string.starting_balance))
+            SignedAmountField(startText, { startText = it }, Money.symbol(currency.takeIf { currencyOk } ?: "EUR"), Modifier.fillMaxWidth())
+            Text(stringResource(R.string.starting_balance_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (existing != null && balance != null) {
+                // Preview of the balance with the starting amount typed above (before saving).
+                val preview = balance + ((start ?: existing.startBalance) - existing.startBalance)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.current_balance), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    MoneyText(preview, existing.currency, fontWeight = FontWeight.SemiBold)
+                }
+                OutlinedButton(onClick = { correcting = true }, shape = WShape.button, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.correct_balance))
+                }
             }
-            OutlinedButton(onClick = { correcting = true }, shape = WShape.button, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.correct_balance))
-            }
+            // The bank's fee on payments in another currency (only matters if this card has one).
+            Label(stringResource(R.string.foreign_fee))
+            app.wallettracker.ui.MoneyField(
+                value = feeText, onValueChange = { v -> if (v.length <= 5 && v.all { it.isDigit() || it == ',' || it == '.' }) feeText = v },
+                placeholder = { Text(stringResource(R.string.foreign_fee_none)) }, suffix = { Text("%") }, singleLine = true,
+                isError = showErrors && feeText.isNotBlank() && feePct == null,
+                keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth(), shape = WShape.field,
+            )
+            Text(stringResource(R.string.foreign_fee_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        // The bank's fee on payments in another currency (only matters if this card has one).
-        Label(stringResource(R.string.foreign_fee))
-        app.wallettracker.ui.MoneyField(
-            value = feeText, onValueChange = { v -> if (v.length <= 5 && v.all { it.isDigit() || it == ',' || it == '.' }) feeText = v },
-            placeholder = { Text(stringResource(R.string.foreign_fee_none)) }, suffix = { Text("%") }, singleLine = true,
-            isError = showErrors && feeText.isNotBlank() && feePct == null,
-            keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
-            modifier = Modifier.fillMaxWidth(), shape = WShape.field,
-        )
-        Text(stringResource(R.string.foreign_fee_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Label(stringResource(R.string.color))
         ColorPicker(color) { color = it }
         if (existing != null) {
