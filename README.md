@@ -25,7 +25,7 @@ All the details are in [PRIVACY.md](PRIVACY.md).
 ## Features
 
 - **Accounts in any currency** (bank, card, cash, savings…), with totals converted to your main currency.
-- **Crypto accounts**: type how many coins you hold; their value in euro counts in your balance, with prices typed by you or downloaded through Tor. Buying or selling is a transfer from or to one of your accounts.
+- **Crypto accounts**: type how many coins you hold; their value in euro counts in your balance, with prices typed by you or downloaded through Tor. While you type a coin's name the app suggests it from a built-in list of the 500 biggest coins; one it doesn't know can be searched online (through Tor) or typed by hand. Buying or selling is a transfer from or to one of your accounts.
 - **Expenses, income and transfers**, split payments across accounts, places, notes, payment platforms (PayPal and similar).
 - **Categories and sub-categories**, fully editable, with names in Italian and English (an offline translator fills in the other language).
 - **Fees and refunds linked to a purchase**, including an automatic fee for cards that charge on foreign-currency payments.
@@ -107,6 +107,8 @@ The offline place data is built into the app (nothing is downloaded) with [tools
 
 - city names and positions: [GeoNames](https://www.geonames.org), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);
 - countries, states and provinces for the map: [Natural Earth](https://www.naturalearthdata.com), public domain.
+
+The built-in list of coins suggested in crypto accounts (`app/src/main/assets/crypto/coins.tsv`: the 500 biggest by market value, with their names and symbols) and the coin prices come from [CoinGecko](https://www.coingecko.com)'s public API.
 
 ---
 

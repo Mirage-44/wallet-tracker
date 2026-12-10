@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
 package app.wallettracker.ui.screens
 
 import android.content.Context
@@ -11,18 +13,26 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.rounded.CurrencyBitcoin
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,10 +48,13 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.wallettracker.R
+import app.wallettracker.data.Coin
+import app.wallettracker.data.CoinList
 import app.wallettracker.data.CryptoPrices
 import app.wallettracker.data.Holding
-import app.wallettracker.ui.Dates
 import app.wallettracker.ui.AppViewModel
+import app.wallettracker.ui.Dates
+import app.wallettracker.ui.ListChoiceRow
 import app.wallettracker.ui.MoneyText
 import app.wallettracker.ui.theme.WShape
 import kotlinx.coroutines.launch
@@ -100,9 +113,10 @@ fun CryptoCoinsSection(vm: AppViewModel, coins: List<Holding>, onPriced: (List<H
     message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
 
     editing?.let { h ->
-        CoinDialog(
+        CoinSheet(
             h,
             taken = coins.map { it.symbol }.toSet() - h.symbol,
+            search = vm::searchCoinsOnline,
             onDismiss = { editing = null },
             onRemove = { onChange(coins - h); editing = null },
             onSave = { new -> onChange(if (h.symbol.isEmpty()) coins + new else coins.map { if (it == h) new else it }); editing = null },
@@ -122,58 +136,150 @@ private fun CoinRow(h: Holding, onClick: () -> Unit) {
                 h.priceTyped -> stringResource(R.string.crypto_price_typed, h.priceEur)
                 else -> stringResource(R.string.crypto_price_downloaded, h.priceEur, h.priceSource.orEmpty(), day)
             }
-            Text(price, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val name = CoinList.byId(h.trackedId)?.name?.takeIf { !it.equals(h.symbol, ignoreCase = true) }
+            Text(listOfNotNull(name, price).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         h.valueCents?.let { MoneyText(it, "EUR") }
     }
 }
 
+/**
+ * Adding or changing a coin (the user's wish, 10 Dec 2026): type a name or symbol and the app suggests coins from its
+ * list (offline, biggest first); a coin it doesn't know can be looked up with "Search online" (only the typed text,
+ * through Tor); and a coin can always be typed by hand, with its price.
+ */
 @Composable
-private fun CoinDialog(h: Holding, taken: Set<String>, onDismiss: () -> Unit, onRemove: () -> Unit, onSave: (Holding) -> Unit) {
-    var symbol by remember { mutableStateOf(h.symbol) }
+private fun CoinSheet(
+    h: Holding,
+    taken: Set<String>,
+    search: suspend (String) -> Pair<List<Coin>, AppViewModel.SearchResult>,
+    onDismiss: () -> Unit,
+    onRemove: () -> Unit,
+    onSave: (Holding) -> Unit,
+) {
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val isNew = h.symbol.isEmpty()
+    var picked by remember { mutableStateOf(if (isNew) null else h.trackedId?.let { CoinList.byId(it) ?: Coin(it, h.symbol, h.symbol) }) }
+    var query by remember { mutableStateOf(h.symbol) }
     var amount by remember { mutableStateOf(h.amount) }
     var price by remember { mutableStateOf(if (h.priceTyped) h.priceEur.orEmpty() else "") }
-    val sym = symbol.trim().uppercase()
+    var online by remember { mutableStateOf<List<Coin>?>(null) }
+    var searching by remember { mutableStateOf(false) }
+    var searchMessage by remember { mutableStateOf<Int?>(null) }
+
+    val sym = (picked?.symbol ?: query.trim()).uppercase()
+    val linkedId = picked?.id ?: CoinList.idForSymbol(sym)
+    val suggestions = if (picked == null && query.isNotBlank()) online ?: CoinList.search(query) else emptyList()
+    // "Can't be downloaded" only once nothing matches: while there are suggestions, one of them is probably it.
+    val typedByHand = picked == null && query.isNotBlank() && linkedId == null && suggestions.isEmpty()
+    val symbolOk = sym.isNotEmpty() && sym.length <= 15 && sym.none { it.isWhitespace() }
     val amountOk = decimalOrNull(amount)
     val priceOk = price.isBlank() || decimalOrNull(price) != null
-    val ok = sym.isNotEmpty() && sym.length <= 10 && sym !in taken && amountOk != null && priceOk
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(if (h.symbol.isEmpty()) R.string.crypto_add_coin else R.string.crypto_edit_coin)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    symbol, { symbol = it }, label = { Text(stringResource(R.string.crypto_symbol)) }, singleLine = true,
-                    isError = sym in taken, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                    shape = WShape.field,
-                )
-                OutlinedTextField(
-                    amount, { amount = it }, label = { Text(stringResource(R.string.crypto_amount)) }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = WShape.field,
-                )
-                OutlinedTextField(
-                    price, { price = it }, label = { Text(stringResource(R.string.crypto_price_eur)) }, singleLine = true,
-                    supportingText = { Text(stringResource(R.string.crypto_price_eur_hint)) }, isError = !priceOk,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = WShape.field,
-                )
+    val ok = symbolOk && sym !in taken && amountOk != null && priceOk
+
+    fun pick(c: Coin) {
+        picked = c
+        query = c.symbol
+        online = null
+        searchMessage = null
+    }
+
+    fun save() {
+        val typed = decimalOrNull(price)
+        val kept = if (sym == h.symbol && linkedId == h.trackedId && !h.priceTyped) h else Holding(h.accountId, sym, "")
+        onSave(
+            when {
+                typed != null -> kept.copy(symbol = sym, amount = amountOk!!, priceEur = typed, pricedAt = 0, priceSource = null, coinId = linkedId)
+                h.priceTyped -> kept.copy(symbol = sym, amount = amountOk!!, priceEur = null, pricedAt = 0, priceSource = null, coinId = linkedId)
+                else -> kept.copy(symbol = sym, amount = amountOk!!, coinId = linkedId)
             }
-        },
-        confirmButton = {
-            TextButton(enabled = ok, onClick = {
-                val typed = decimalOrNull(price)
-                val kept = if (sym == h.symbol && !h.priceTyped) h else Holding(h.accountId, sym, "")
-                onSave(
-                    if (typed != null) kept.copy(symbol = sym, amount = amountOk!!, priceEur = typed, pricedAt = 0, priceSource = null)
-                    else if (kept.priceTyped || h.priceTyped) kept.copy(symbol = sym, amount = amountOk!!, priceEur = null, pricedAt = 0, priceSource = null)
-                    else kept.copy(symbol = sym, amount = amountOk!!)
-                )
-            }) { Text(stringResource(R.string.ok)) }
-        },
-        dismissButton = {
-            Row {
-                if (h.symbol.isNotEmpty()) TextButton(onClick = onRemove) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
+        )
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
+        Column(
+            Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                stringResource(if (isNew) R.string.crypto_add_coin else R.string.crypto_edit_coin),
+                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+            )
+            OutlinedTextField(
+                value = query,
+                onValueChange = {
+                    query = it
+                    picked = null
+                    online = null
+                    searchMessage = null
+                },
+                label = { Text(stringResource(R.string.crypto_coin_field)) },
+                leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                singleLine = true,
+                isError = symbolOk && sym in taken,
+                supportingText = {
+                    when {
+                        symbolOk && sym in taken -> Text(stringResource(R.string.crypto_coin_taken))
+                        picked != null -> Text(picked!!.name)
+                        typedByHand -> Text(stringResource(R.string.crypto_manual_hint))
+                    }
+                },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                shape = WShape.field,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (picked == null && query.isNotBlank()) {
+                suggestions.forEach { c ->
+                    ListChoiceRow(Icons.Rounded.CurrencyBitcoin, c.name, selected = false, subtitle = c.symbol) { pick(c) }
+                }
+                when {
+                    searching -> Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(14.dp))
+                        Text(stringResource(R.string.crypto_searching), style = MaterialTheme.typography.bodyMedium)
+                    }
+                    online == null && query.trim().length >= 2 ->
+                        ListChoiceRow(Icons.Rounded.Public, stringResource(R.string.crypto_search_online, query.trim()), selected = false, accent = true) {
+                            searching = true
+                            searchMessage = null
+                            val q = query.trim()
+                            scope.launch {
+                                val (found, result) = search(q)
+                                searching = false
+                                if (query.trim() != q) return@launch // typed on meanwhile
+                                online = found
+                                searchMessage = when (result) {
+                                    AppViewModel.SearchResult.FOUND -> null
+                                    AppViewModel.SearchResult.NOTHING -> R.string.crypto_search_none
+                                    AppViewModel.SearchResult.TOR_DOWN -> R.string.crypto_search_tor_failed
+                                    AppViewModel.SearchResult.FAILED -> R.string.crypto_search_failed
+                                }
+                                if (result != AppViewModel.SearchResult.FOUND && result != AppViewModel.SearchResult.NOTHING) online = null
+                            }
+                        }
+                }
+                searchMessage?.let {
+                    Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
+                }
+            }
+            OutlinedTextField(
+                amount, { amount = it }, label = { Text(stringResource(R.string.crypto_amount)) }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = WShape.field, modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                price, { price = it }, label = { Text(stringResource(R.string.crypto_price_eur)) }, singleLine = true,
+                supportingText = { Text(stringResource(if (typedByHand) R.string.crypto_price_manual_hint else R.string.crypto_price_eur_hint)) },
+                isError = !priceOk,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), shape = WShape.field, modifier = Modifier.fillMaxWidth(),
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!isNew) TextButton(onClick = onRemove) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
+                Spacer(Modifier.weight(1f))
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                Spacer(Modifier.width(8.dp))
+                Button(onClick = ::save, enabled = ok, shape = WShape.button) { Text(stringResource(R.string.ok)) }
             }
-        },
-    )
+        }
+    }
 }

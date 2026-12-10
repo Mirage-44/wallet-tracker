@@ -1,0 +1,5 @@
+[
+  {"id":"bitcoin","symbol":"btc","name":"Bitcoin","image":"https://example.invalid/btc.png","current_price":45016,"market_cap":900000000000,"market_cap_rank":1},
+  {"id":"dai","symbol":"dai","name":"Dai","image":"https://example.invalid/dai.png","current_price":0.9187,"market_cap":4000000000,"market_cap_rank":30},
+  {"id":"quiet-coin","symbol":"qtc","name":"Quiet Coin","image":"https://example.invalid/q.png","current_price":null,"market_cap":null,"market_cap_rank":499}
+]

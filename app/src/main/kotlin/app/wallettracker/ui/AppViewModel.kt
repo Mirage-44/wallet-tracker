@@ -8,6 +8,8 @@ import app.wallettracker.WalletApp
 import app.wallettracker.data.Account
 import app.wallettracker.data.RatesOnline
 import app.wallettracker.data.CryptoPrices
+import app.wallettracker.data.Coin
+import app.wallettracker.data.CoinList
 import app.wallettracker.data.Holding
 import app.wallettracker.data.Reminders
 import app.wallettracker.domain.Translate
@@ -58,6 +60,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as WalletApp
     private val repo = app.repo
     private val prefs = app.prefs
+
+    init {
+        // The coins suggested while adding one to a crypto account (offline, ~15 KB, loads once).
+        CoinList.init(app)
+    }
 
     val data: StateFlow<AppData> = repo.data
     val theme: StateFlow<AppTheme> = prefs.theme
@@ -376,16 +383,32 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     suspend fun priceCoins(coins: List<Holding>): Pair<List<Holding>, PricesResult> = withContext(Dispatchers.IO) {
-        if (coins.none { it.downloadable }) return@withContext coins to PricesResult.NOTHING_TO_UPDATE
+        val wanted = coins.filter { it.downloadable }.mapNotNull { h -> h.trackedId?.let { it to h.symbol } }.toMap()
+        if (wanted.isEmpty()) return@withContext coins to PricesResult.NOTHING_TO_UPDATE
         val quote = try {
-            CryptoPrices.quote()
+            CryptoPrices.quote(wanted)
         } catch (e: RatesOnline.TorUnavailable) {
             return@withContext coins to PricesResult.TOR_DOWN
         } catch (e: Exception) {
             return@withContext coins to PricesResult.FAILED
         }
+        CoinList.refresh(quote.top) // the current biggest coins become the suggestions
         val priced = CryptoPrices.apply(coins, quote, System.currentTimeMillis())
         priced to if (priced == coins) PricesResult.FAILED else PricesResult.UPDATED
+    }
+
+    enum class SearchResult { FOUND, NOTHING, TOR_DOWN, FAILED }
+
+    /** "Search online" for a coin that isn't in the list: only the typed text is sent, through Tor (Orbot). */
+    suspend fun searchCoinsOnline(query: String): Pair<List<Coin>, SearchResult> = withContext(Dispatchers.IO) {
+        try {
+            val found = CryptoPrices.search(query)
+            found to if (found.isEmpty()) SearchResult.NOTHING else SearchResult.FOUND
+        } catch (e: RatesOnline.TorUnavailable) {
+            emptyList<Coin>() to SearchResult.TOR_DOWN
+        } catch (e: Exception) {
+            emptyList<Coin>() to SearchResult.FAILED
+        }
     }
 
     fun saveCryptoAccount(a: Account, holdings: List<Holding>) = repo.saveCryptoAccount(a, holdings)
@@ -394,7 +417,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val stored = data.value.holdingsOf[accountId].orEmpty()
         val updated = stored.mapNotNull { s ->
             priced.firstOrNull { it.symbol == s.symbol && it.priceSource != null && !s.priceTyped }
-                ?.let { s.copy(priceEur = it.priceEur, pricedAt = it.pricedAt, priceSource = it.priceSource) }
+                ?.let { s.copy(priceEur = it.priceEur, pricedAt = it.pricedAt, priceSource = it.priceSource, coinId = s.coinId ?: it.coinId) }
                 ?.takeIf { it != s }
         }
         if (updated.isNotEmpty()) repo.updateHoldings(updated)

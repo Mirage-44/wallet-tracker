@@ -84,6 +84,8 @@ object Backup {
                 put(JSONObject().apply {
                     put("accountId", h.accountId); put("symbol", h.symbol); put("amount", h.amount)
                     h.priceEur?.let { put("priceEur", it) }; put("pricedAt", h.pricedAt); h.priceSource?.let { put("priceSource", it) }
+                    // Optional, still format 9: an older version just ignores it and finds the coin by its symbol.
+                    h.coinId?.let { put("coinId", it) }
                 })
             }
         })
@@ -299,6 +301,7 @@ object Backup {
                     amount = o.getString("amount").takeIf { it.toBigDecimalOrNull() != null } ?: return@mapNotNull null,
                     priceEur = o.optString("priceEur").takeIf { it.toBigDecimalOrNull() != null },
                     pricedAt = o.optLong("pricedAt"), priceSource = if (o.has("priceSource")) o.getString("priceSource") else null,
+                    coinId = o.optString("coinId").trim().takeIf { CryptoPrices.validId(it) },
                 )
             }?.distinctBy { it.accountId to it.symbol } ?: emptyList(),
         ).let { d ->

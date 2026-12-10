@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import app.wallettracker.data.Account
 import app.wallettracker.data.AccountType
@@ -103,14 +104,66 @@ class CryptoReviewTest {
     }
 
     @Test
-    fun coinsOutsideTheListAreNotDownloaded() {
-        val vm = load(listOf(Holding(wallet.id, "DOGE", "100")))
+    fun coinsTypedByHandThatTheAppDoesNotKnowAreNotDownloaded() {
+        val vm = load(listOf(Holding(wallet.id, "ZZQQXX", "100")))
         show { AccountEditScreen(vm, wallet.id) {} }
         shows(app.getString(R.string.crypto_not_in_list))
         compose.onNodeWithText(app.getString(R.string.crypto_update_prices)).performClick()
         compose.waitForIdle()
         assertEquals(emptyList<String>(), requests)
-        assertEquals(AppViewModel.PricesResult.NOTHING_TO_UPDATE, runBlocking { vm.priceCoins(listOf(Holding(wallet.id, "DOGE", "100"))) }.second)
+        assertEquals(AppViewModel.PricesResult.NOTHING_TO_UPDATE, runBlocking { vm.priceCoins(listOf(Holding(wallet.id, "ZZQQXX", "100"))) }.second)
+    }
+
+    private fun addCoin(typed: String) {
+        compose.onNodeWithText(app.getString(R.string.crypto_add_coin)).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(app.getString(R.string.crypto_coin_field)).performTextInput(typed)
+        compose.waitForIdle()
+    }
+
+    private fun finishCoinAndSave(amount: String): AppData {
+        compose.onNodeWithText(app.getString(R.string.crypto_amount)).performTextInput(amount)
+        compose.onNodeWithText(app.getString(R.string.ok)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(app.getString(R.string.save)).performScrollTo().performClick()
+        return runBlocking { withTimeout(20_000) { app.repo.data.first { d -> d.holdings.isNotEmpty() } } }
+    }
+
+    @Test
+    fun typingANameSuggestsTheCoinAndRemembersWhichOne() {
+        val vm = load(emptyList())
+        show { AccountEditScreen(vm, wallet.id) {} }
+        addCoin("bit")
+        compose.onNodeWithText("Bitcoin").performClick()
+        val saved = finishCoinAndSave("0.5").holdings.single()
+        assertEquals(Holding(wallet.id, "BTC", "0.5", coinId = "bitcoin"), saved)
+        assertEquals(emptyList<String>(), requests) // suggestions are offline
+    }
+
+    @Test
+    fun searchOnlineFindsACoinTheAppDoesNotKnow() {
+        val search = javaClass.getResource("/crypto/coingecko-search.json")!!.readText()
+        CryptoPrices.fetch = { url -> requests += url; search }
+        val vm = load(emptyList())
+        show { AccountEditScreen(vm, wallet.id) {} }
+        addCoin("newcoin")
+        compose.onNodeWithText(app.getString(R.string.crypto_search_online, "newcoin")).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Newcoin X").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Newcoin X").performClick()
+        val saved = finishCoinAndSave("1000").holdings.single()
+        assertEquals(Holding(wallet.id, "NCX", "1000", coinId = "newcoin-x"), saved)
+        assertEquals(listOf(CryptoPrices.searchUrl("newcoin")), requests)
+    }
+
+    @Test
+    fun aCoinCanStillBeTypedByHandWithItsPrice() {
+        val vm = load(emptyList())
+        show { AccountEditScreen(vm, wallet.id) {} }
+        addCoin("ZZQQXX")
+        shows(app.getString(R.string.crypto_manual_hint))
+        compose.onNodeWithText(app.getString(R.string.crypto_price_eur)).performTextInput("2,5")
+        val saved = finishCoinAndSave("4").holdings.single()
+        assertEquals(Holding(wallet.id, "ZZQQXX", "4", "2.5"), saved)
     }
 
     @Test

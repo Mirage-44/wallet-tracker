@@ -92,7 +92,11 @@ import app.wallettracker.domain.Calc
 import app.wallettracker.domain.Money
 import app.wallettracker.data.AccountType
 import app.wallettracker.data.Currencies
-import app.wallettracker.ui.AccountTypePicker
+import app.wallettracker.ui.accountTypeLabel
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import app.wallettracker.ui.AppViewModel
 import app.wallettracker.ui.CategoryIcons
 import app.wallettracker.ui.CurrencyButton
@@ -151,6 +155,42 @@ fun AccountsScreen(vm: AppViewModel, onBack: () -> Unit, onEdit: (Long) -> Unit)
                     }
                     MoneyText(balances[a.id] ?: 0L, a.currency, fontWeight = FontWeight.SemiBold)
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The account type as a field with a dropdown list under it (the user, 10 Dec 2026: no more tapping the account's
+ * round icon to change the type; they asked for a dropdown menu). With only one possible type (a crypto account)
+ * it's shown greyed, not openable.
+ */
+@Composable
+private fun AccountTypeField(type: AccountType, types: List<AccountType>, onChange: (AccountType) -> Unit) {
+    val ctx = LocalContext.current
+    val choosable = types.size > 1
+    var open by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = open && choosable, onExpandedChange = { if (choosable) open = it }) {
+        OutlinedTextField(
+            value = accountTypeLabel(ctx, type), onValueChange = {}, readOnly = true, enabled = choosable, singleLine = true,
+            label = { Text(stringResource(R.string.type)) },
+            leadingIcon = { Icon(accountTypeIcon(type), null) },
+            trailingIcon = { if (choosable) ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
+            shape = WShape.field,
+            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+        )
+        ExposedDropdownMenu(expanded = open && choosable, onDismissRequest = { open = false }) {
+            types.forEach { t ->
+                DropdownMenuItem(
+                    text = { Text(accountTypeLabel(ctx, t)) },
+                    leadingIcon = { Icon(accountTypeIcon(t), null) },
+                    trailingIcon = { if (t == type) Icon(Icons.Rounded.Check, null) },
+                    onClick = {
+                        onChange(t)
+                        open = false
+                    },
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                )
             }
         }
     }
@@ -218,20 +258,18 @@ fun AccountEditScreen(vm: AppViewModel, accountId: Long, onClose: () -> Unit) {
         onBack = onClose,
         onSave = ::save,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val types = when {
-                existing == null -> AccountType.entries
-                existing.isCrypto -> listOf(AccountType.CRYPTO)
-                else -> AccountType.entries - AccountType.CRYPTO
-            }
-            AccountTypePicker(type, Color(color), types) { type = it }
-            Spacer(Modifier.width(12.dp))
-            OutlinedTextField(
-                value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.name)) },
-                isError = showErrors && name.isBlank(), singleLine = true, modifier = Modifier.weight(1f), shape = WShape.field,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            )
+        OutlinedTextField(
+            value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.name)) },
+            isError = showErrors && name.isBlank(), singleLine = true, modifier = Modifier.fillMaxWidth(), shape = WShape.field,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        )
+        // Crypto only for a new account, just before "Other" (the user's order, 10 Dec 2026); a crypto account stays crypto.
+        val types = when {
+            existing == null -> AccountType.entries.filter { it != AccountType.CRYPTO && it != AccountType.OTHER } + AccountType.CRYPTO + AccountType.OTHER
+            existing.isCrypto -> listOf(AccountType.CRYPTO)
+            else -> AccountType.entries - AccountType.CRYPTO
         }
+        AccountTypeField(type, types) { type = it }
         if (isCrypto) CryptoCoinsSection(vm, coins, onPriced = { priced -> existing?.let { vm.saveDownloadedPrices(it.id, priced) } }) { coins = it }
         if (!isCrypto) Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

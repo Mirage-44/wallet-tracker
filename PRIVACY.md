@@ -12,7 +12,7 @@ Everything you enter (accounts, entries, categories, budgets, goals, people, cre
 
 ## What the app sends over the internet
 
-Two things: **exchange rates** and, if you have a crypto account, **crypto prices**.
+Two things: **exchange rates** and, if you have a crypto account, **crypto prices** (plus a coin search, only when you tap it).
 
 Exchange rates are downloaded only when you tap "Update rates from the internet" (Settings → Currencies) or turn on automatic updates (off by default). The app downloads public files and sends no data about you:
 
@@ -23,12 +23,18 @@ Exchange rates are downloaded only when you tap "Update rates from the internet"
 
 The requests carry a generic browser identifier ("Mozilla/5.0"), no cookies and no identifiers. Like any connection, they reveal your IP address to those two public institutions; to hide it, turn on **"Download through Tor (Orbot)"** in Settings → Currencies.
 
-**Crypto prices** (only if you have a crypto account, and only for coins whose price you didn't type yourself) are downloaded **only through Tor (Orbot)**, never directly, when you tap "Update prices" on the crypto account, "Update rates from the internet", or with the automatic rate updates. If Orbot isn't running, nothing is sent. The app asks for the public euro price of 8 coins at once (BTC, ETH, SOL, XMR, LINK, USDC, USDT, DAI), always the same list, so the request doesn't reveal which coins or how many you hold. No address or wallet is ever looked up.
+**Crypto prices** (only if you have a crypto account, and only for coins whose price you didn't type yourself) are downloaded **only through Tor (Orbot)**, never directly, when you tap "Update prices" on the crypto account, "Update rates from the internet", or with the automatic rate updates. If Orbot isn't running, nothing is sent. Each request goes over its own Tor circuit. No address or wallet is ever looked up.
+
+- Every price download starts with **the same request for everyone**: the public euro prices of the 500 biggest coins. It doesn't reveal which coins or how many you hold. The answer also refreshes the list of coins the app suggests when you add one.
+- Only a coin you chose that is **not** among those 500 (one found with "Search online") is asked for **by name**, in one small extra request with just the coins that need it.
+- **"Search online"** (when adding a coin the app doesn't know) sends only the text you typed, through Tor, and only when you tap it. The suggestions while you type come from a list built into the app, with no internet.
 
 | What | From |
 |---|---|
-| Coin prices in euro | `https://api.kraken.com/0/public/Ticker` (Kraken) |
-| The same, if Kraken fails | `https://api.coingecko.com/api/v3/simple/price` (CoinGecko) |
+| Euro prices of the 500 biggest coins (the same for everyone) | `https://api.coingecko.com/api/v3/coins/markets` (CoinGecko) |
+| The same, if CoinGecko fails (every Kraken market, the same for everyone) | `https://api.kraken.com/0/public/Ticker` (Kraken) |
+| Only for your coins outside the 500 | `https://api.coingecko.com/api/v3/simple/price` (CoinGecko) |
+| "Search online", only when you tap it | `https://api.coingecko.com/api/v3/search` (CoinGecko) |
 
 There is **no analytics, no telemetry, no crash reporting, no advertising** and no third-party library that contacts any server.
 
@@ -38,7 +44,7 @@ Tapping **Source code** in Settings → About opens the project's page in your o
 
 | Permission | Why |
 |---|---|
-| Internet | Only for the exchange-rate files and crypto prices above. |
+| Internet | Only for the exchange-rate files, crypto prices and coin search above. |
 | Biometric | Optional fingerprint / face unlock of the app lock. |
 | Notifications | Optional reminders for recurring bills and overdue credits/debts. |
 | Run at start-up | To re-arm those reminders after the phone restarts. |

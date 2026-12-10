@@ -28,6 +28,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         upgradeToV8(db)
         upgradeToV9(db)
         HoldingsDb.upgradeToV10(db)
+        HoldingsDb.upgradeToV11(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -43,6 +44,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         }
         if (oldVersion < 9) upgradeToV9(db)
         if (oldVersion < 10) HoldingsDb.upgradeToV10(db)
+        if (oldVersion < 11) HoldingsDb.upgradeToV11(db)
         // A version-3 database already has the sub-categories: just give the built-in ones their emoji.
         if (oldVersion == 3) fillDefaultEmojis(db)
         // Versions 3–5 already have them: give the built-in ones their icon (category style).
@@ -835,7 +837,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
     private fun Cursor.stringOrNull(i: Int): String? = if (isNull(i)) null else getString(i)
 
     companion object {
-        const val DB_VERSION = 10
+        const val DB_VERSION = 11
 
         /** Key of a city on the map: its name without accents or case, and its country. */
         fun pinKey(city: String, country: String): String = Geo.norm(city) + "|" + country

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.4.1
+
+- **Coin search**: when you add a coin to a crypto account, type its name or symbol and the app suggests it from a built-in list of the 500 biggest coins (e.g. "bit" → Bitcoin, Bitcoin Cash…), with no internet. The app remembers exactly which coin you picked, so two coins with the same symbol are never mixed up.
+- **"Search online"** for a coin the app doesn't know (a brand-new one, say): only the text you typed is sent, **only through Tor (Orbot)**, and only when you tap it. A coin can still be typed by hand with its price, as before.
+- **Prices for many more coins**: "Update prices" now asks for the euro prices of the 500 biggest coins at once, still only through Tor. It's the same request for everyone, so it doesn't say which coins you hold. Prices come from CoinGecko (Kraken if CoinGecko fails). Only a coin you found online that isn't among those 500 is asked for by name, in one small extra request. Each update also refreshes the list of coins the app suggests, so a new coin that becomes popular appears by itself.
+- **Account type**: a "Type" field with a dropdown list, under the account's name, instead of tapping the account's round icon. Crypto is listed just before Other.
+- The coin editor is now a panel from the bottom, and each coin in the account shows its name (e.g. "Bitcoin") when the app knows it.
+- The app's database gets one small addition (which coin exactly); your data is kept. Backups stay compatible both ways with 2.4.0.
+
 ## 2.4.0
 
 Crypto accounts, contributed by GitH-Michael (pull request 7). Thank you!

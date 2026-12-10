@@ -1,0 +1,4 @@
+{"coins":[
+  {"id":"newcoin-x","name":"Newcoin X","api_symbol":"newcoin-x","symbol":"NCX","market_cap_rank":null,"thumb":"https://example.invalid/t.png","large":"https://example.invalid/l.png"},
+  {"id":"Bad Id!","name":"Broken","api_symbol":"x","symbol":"BRK","market_cap_rank":null}
+],"exchanges":[],"icos":[],"categories":[],"nfts":[]}

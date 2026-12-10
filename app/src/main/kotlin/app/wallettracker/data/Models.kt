@@ -46,9 +46,13 @@ data class Holding(
     val priceEur: String? = null,
     val pricedAt: Long = 0,
     val priceSource: String? = null,
+    /** Which coin exactly (CoinGecko's id, e.g. "bitcoin"): chosen from the list or found online. Null = typed by hand. */
+    val coinId: String? = null,
 ) {
     val priceTyped: Boolean get() = priceEur != null && priceSource == null
-    val inDownloadList: Boolean get() = symbol in CryptoPrices.coins
+    /** The coin whose price gets downloaded: the one chosen, else the biggest known coin with this symbol. */
+    val trackedId: String? get() = coinId ?: CoinList.idForSymbol(symbol)
+    val inDownloadList: Boolean get() = trackedId != null
     val downloadable: Boolean get() = !priceTyped && inDownloadList
 
     val valueCents: Long?

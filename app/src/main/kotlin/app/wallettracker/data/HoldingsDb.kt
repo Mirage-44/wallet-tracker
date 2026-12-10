@@ -12,8 +12,13 @@ object HoldingsDb {
         )
     }
 
+    /** Version 11: which coin exactly (CoinGecko id), so two coins with the same symbol aren't mixed up. */
+    fun upgradeToV11(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE holdings ADD COLUMN coin_id TEXT")
+    }
+
     fun load(db: SQLiteDatabase): List<Holding> =
-        db.rawQuery("SELECT account_id, symbol, amount, price_eur, priced_at, price_source FROM holdings ORDER BY account_id, symbol", null).use { c ->
+        db.rawQuery("SELECT account_id, symbol, amount, price_eur, priced_at, price_source, coin_id FROM holdings ORDER BY account_id, symbol", null).use { c ->
             buildList {
                 while (c.moveToNext()) {
                     add(
@@ -21,6 +26,7 @@ object HoldingsDb {
                             accountId = c.getLong(0), symbol = c.getString(1), amount = c.getString(2),
                             priceEur = if (c.isNull(3)) null else c.getString(3), pricedAt = c.getLong(4),
                             priceSource = if (c.isNull(5)) null else c.getString(5),
+                            coinId = if (c.isNull(6)) null else c.getString(6),
                         )
                     )
                 }
@@ -33,6 +39,7 @@ object HoldingsDb {
             ContentValues().apply {
                 put("account_id", h.accountId); put("symbol", h.symbol); put("amount", h.amount)
                 put("price_eur", h.priceEur); put("priced_at", h.pricedAt); put("price_source", h.priceSource)
+                put("coin_id", h.coinId)
             },
             SQLiteDatabase.CONFLICT_REPLACE,
         )
