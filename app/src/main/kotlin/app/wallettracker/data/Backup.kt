@@ -62,6 +62,8 @@ object Backup {
                         t.splits.forEach { s -> put(JSONObject().apply { put("accountId", s.accountId); put("amount", s.amount) }) }
                     })
                     put("city", t.city); put("country", t.country); put("online", t.online); put("tripId", t.tripId ?: JSONObject.NULL)
+                    // Since DB 12; optional, so the backup format stays 9 (older versions simply ignore it).
+                    if (t.shop.isNotBlank()) put("shop", t.shop)
                     if (t.hasParts) put("parts", JSONArray().apply {
                         t.parts.forEach { p ->
                             put(JSONObject().apply { put("categoryId", p.categoryId); put("subcategoryId", p.subcategoryId ?: JSONObject.NULL); put("amount", p.amount) })
@@ -210,7 +212,7 @@ object Backup {
                 link = if (!o.has("link") || o.isNull("link")) null else runCatching { LinkKind.valueOf(o.getString("link")) }.getOrNull(),
                 viaId = o.longOrNull("viaId"),
                 debtId = o.longOrNull("debtId"),
-                city = o.optString("city", ""), country = o.optString("country", ""), online = o.optBoolean("online"),
+                city = o.optString("city", ""), country = o.optString("country", ""), online = o.optBoolean("online"), shop = o.optString("shop", ""),
                 tripId = o.longOrNull("tripId"),
                 parts = o.optJSONArray("parts")?.objects()?.mapNotNull { p ->
                     p.getLong("categoryId").takeIf { it in categoryIds }?.let { CatPart(it, sub(p.longOrNull("subcategoryId")), p.getLong("amount")) }

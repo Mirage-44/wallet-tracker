@@ -62,7 +62,11 @@ class CryptoAccountTest {
         }.apply {
             val bankId = schema.upsertAccountIn(writableDatabase, bank.copy(id = 0))
             assertEquals(bank.id, bankId)
-            schema.upsertTxnIn(writableDatabase, buy.copy(id = 0, toAccountId = null, kind = TxKind.EXPENSE))
+            // Written as a version-9 app would (today's code also writes columns added later, such as `shop` in v12).
+            writableDatabase.insertOrThrow("transactions", null, android.content.ContentValues().apply {
+                put("kind", TxKind.EXPENSE.name); put("date", buy.date); put("amount", buy.amount); put("account_id", bankId)
+                put("fee", 0L); put("note", ""); put("created_at", 1L)
+            })
             close()
         }
 

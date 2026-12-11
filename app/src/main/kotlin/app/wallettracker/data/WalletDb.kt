@@ -29,6 +29,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         upgradeToV9(db)
         HoldingsDb.upgradeToV10(db)
         HoldingsDb.upgradeToV11(db)
+        upgradeToV12(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -45,6 +46,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         if (oldVersion < 9) upgradeToV9(db)
         if (oldVersion < 10) HoldingsDb.upgradeToV10(db)
         if (oldVersion < 11) HoldingsDb.upgradeToV11(db)
+        if (oldVersion < 12) upgradeToV12(db)
         // A version-3 database already has the sub-categories: just give the built-in ones their emoji.
         if (oldVersion == 3) fillDefaultEmojis(db)
         // Versions 3–5 already have them: give the built-in ones their icon (category style).
@@ -127,6 +129,11 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
                 amount INTEGER NOT NULL, currency TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', due_date INTEGER,
                 origin_txn_id INTEGER, created_at INTEGER NOT NULL DEFAULT 0, closed INTEGER NOT NULL DEFAULT 0)"""
         )
+    }
+
+    /** v12 (11 Dec 2026): the online shop or website an entry was bought on (next to the store in `place`). */
+    internal fun upgradeToV12(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE transactions ADD COLUMN shop TEXT NOT NULL DEFAULT ''")
     }
 
     /**
@@ -534,7 +541,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         }
         val txns = db.rawQuery(
             "SELECT id,kind,date,amount,category_id,account_id,to_account_id,amount_in,fee,note,created_at,recurring_id,subcategory_id,import_ref,place,linked_to,link_kind,via_id,debt_id," +
-                "city,country,online,trip_id FROM transactions ORDER BY date DESC, created_at DESC, id DESC", null
+                "city,country,online,trip_id,shop FROM transactions ORDER BY date DESC, created_at DESC, id DESC", null
         ).use { c ->
             buildList {
                 while (c.moveToNext()) {
@@ -547,7 +554,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
                             splits = splits[id] ?: emptyList(), recurringId = c.longOrNull(11), subcategoryId = c.longOrNull(12),
                             importRef = c.stringOrNull(13), place = c.getString(14), linkedTo = c.longOrNull(15), debtId = c.longOrNull(18),
                             link = c.stringOrNull(16)?.let { k -> runCatching { LinkKind.valueOf(k) }.getOrNull() }, viaId = c.longOrNull(17),
-                            city = c.getString(19), country = c.getString(20), online = c.getInt(21) != 0, tripId = c.longOrNull(22),
+                            city = c.getString(19), country = c.getString(20), online = c.getInt(21) != 0, tripId = c.longOrNull(22), shop = c.getString(23),
                             parts = catParts[id] ?: emptyList(),
                         )
                     )
@@ -636,8 +643,8 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         if (t.id != 0L) {
             val acc = t.accountId ?: t.splits.maxByOrNull { it.amount }?.accountId
             db.execSQL(
-                "UPDATE transactions SET date = ?, account_id = ?, via_id = ?, city = ?, country = ?, online = ?, trip_id = ? WHERE linked_to = ? AND link_kind = ?",
-                arrayOf<Any?>(t.date, acc, t.viaId, t.city.trim(), t.country, if (t.online) 1 else 0, t.tripId, id, LinkKind.FEE.name),
+                "UPDATE transactions SET date = ?, account_id = ?, via_id = ?, city = ?, country = ?, online = ?, shop = ?, trip_id = ? WHERE linked_to = ? AND link_kind = ?",
+                arrayOf<Any?>(t.date, acc, t.viaId, t.city.trim(), t.country, if (t.online) 1 else 0, t.shop.trim(), t.tripId, id, LinkKind.FEE.name),
             )
         }
         id
@@ -798,6 +805,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         put("linked_to", t.linkedTo); put("link_kind", t.link?.name); put("via_id", t.viaId); put("debt_id", t.debtId)
         // Online is how it was bought: the city and country stay (a phone plan's country, a cinema's city).
         put("city", t.city.trim()); put("country", t.country); put("online", if (t.online) 1 else 0)
+        put("shop", t.shop.trim())
         put("trip_id", t.tripId)
     }
 
@@ -837,7 +845,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
     private fun Cursor.stringOrNull(i: Int): String? = if (isNull(i)) null else getString(i)
 
     companion object {
-        const val DB_VERSION = 11
+        const val DB_VERSION = 12
 
         /** Key of a city on the map: its name without accents or case, and its country. */
         fun pinKey(city: String, country: String): String = Geo.norm(city) + "|" + country
@@ -847,7 +855,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
             kind = TxKind.EXPENSE, date = t.date, amount = feeCents,
             accountId = t.accountId ?: t.splits.maxByOrNull { it.amount }?.accountId,
             viaId = t.viaId, link = LinkKind.FEE, note = note,
-            city = t.city, country = t.country, online = t.online, tripId = t.tripId,
+            city = t.city, country = t.country, online = t.online, shop = t.shop, tripId = t.tripId,
         )
     }
 }

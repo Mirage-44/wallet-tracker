@@ -23,7 +23,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.Toll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -106,6 +110,14 @@ fun ChartsScreen(
     val spentCur = remember(data, period) { app.wallettracker.ui.perCurrency(inPeriod, { data.currencyOf(it) }) { Calc.spending(it) }.filterValues { it != 0L } }
     val netCur = remember(incomeCur, spentCur) { (incomeCur.keys + spentCur.keys).associateWith { (incomeCur[it] ?: 0L) - (spentCur[it] ?: 0L) }.filterValues { it != 0L } }
     val extra = LocalExtraColors.current
+    // How "Spending by category" shows its amounts (the user's wish, 11 Dec 2026): all in the main currency (the
+    // default), all in another currency, or as paid. Converted amounts carry "≈". Only currencies with a rate.
+    val chartCur by vm.chartCurrency.collectAsState()
+    val otherCurrencies = remember(data, asPaid) {
+        (data.moneyAccounts.map { it.currency } + asPaid.values.flatMap { it.keys })
+            .distinct().filter { it != currency && data.fx.hasRate(it) }.take(3)
+    }
+    val mode = if (chartCur == AS_PAID || chartCur in otherCurrencies) chartCur else ""
 
     fun colorOf(id: Long): Color = when (id) {
         FEES_ID -> extra.transfer
@@ -188,7 +200,14 @@ fun ChartsScreen(
 
             item {
                 SectionCard {
-                    SectionTitle(stringResource(R.string.spending_by_category))
+                    // Which currency the card is in: a small menu by the title (the user's wish, 11 Dec 2026:
+                    // "a dropdown menu, much smaller… it's just a symbol"), not a full row of buttons.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SectionTitle(stringResource(R.string.spending_by_category), Modifier.weight(1f))
+                        if (byCategory.isNotEmpty() && otherCurrencies.isNotEmpty()) {
+                            CurrencyMenu(mode, listOf("") + otherCurrencies + AS_PAID, currency) { vm.setChartCurrency(it) }
+                        }
+                    }
                     if (byCategory.isEmpty()) {
                         EmptyState(Icons.Rounded.PieChart, stringResource(R.string.no_spending))
                     } else {
@@ -202,7 +221,13 @@ fun ChartsScreen(
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(stringResource(R.string.spent), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    MoneyText(total, currency, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                    // The total in the chosen currency (as paid: in the main one, as the slices are).
+                                    val all = remember(asPaid) {
+                                        val m = LinkedHashMap<String, Long>()
+                                        asPaid.values.forEach { p -> p.forEach { (c, a) -> m[c] = (m[c] ?: 0L) + a } }
+                                        m
+                                    }
+                                    ChartAmount(all, if (mode == AS_PAID) "" else mode, data, MaterialTheme.typography.titleLarge, FontWeight.Bold, shrinkIfLong = true)
                                 }
                             }
                         }
@@ -241,7 +266,7 @@ fun ChartsScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Spacer(Modifier.width(12.dp))
-                                app.wallettracker.ui.MixedTotal(asPaid[id] ?: mapOf(currency to v), data, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                                ChartAmount(asPaid[id] ?: mapOf(currency to v), mode, data, MaterialTheme.typography.bodyLarge, FontWeight.Medium)
                                 if (hasSubs) {
                                     Icon(
                                         if (openCategory == id) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null,
@@ -251,6 +276,7 @@ fun ChartsScreen(
                             }
                             AnimatedVisibility(hasSubs && openCategory == id) {
                                 val parts = remember(data, period, id) { Calc.spendingBySubcategory(data, period, id) }
+                                val partsPaid = remember(data, period, id) { Calc.spendingBySubcategoryAsPaid(data, period, id) }
                                 Column(Modifier.padding(start = 52.dp, end = 4.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     parts.forEach { (subId, sv) ->
                                         Column {
@@ -259,7 +285,7 @@ fun ChartsScreen(
                                                     subId?.let { data.subcategoryById[it] }?.label(ctx) ?: stringResource(R.string.no_subcategory),
                                                     Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                                 )
-                                                MoneyText(sv, currency, style = MaterialTheme.typography.bodyMedium)
+                                                ChartAmount(partsPaid[subId] ?: mapOf(currency to sv), mode, data, MaterialTheme.typography.bodyMedium, null)
                                             }
                                             Spacer(Modifier.height(4.dp))
                                             LinearProgressIndicator(
@@ -273,6 +299,16 @@ fun ChartsScreen(
                                     TextButton(onClick = openList) { Text(stringResource(R.string.see_entries)) }
                                 }
                             }
+                        }
+                        // What "≈" means, only when something on the card was converted.
+                        val target = if (mode == AS_PAID) null else mode.ifEmpty { currency }
+                        if (target != null && asPaid.values.any { p -> p.any { (c, a) -> a != 0L && c != target } }) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                stringResource(R.string.chart_converted_note),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 4.dp),
+                            )
                         }
                     }
                 }
@@ -324,6 +360,80 @@ fun ChartsScreen(
 
             // The trips of the period (Viaggi was a tab until 6 Dec 2026; the user put it here).
             item { TripsChartCard(data, period, onAll = onTrips, onOpen = onOpenTrip, onNew = onNewTrip) }
+        }
+    }
+}
+
+/** "Spending by category" shown as paid: each currency with its own amount (stored in Prefs as "*"). */
+private const val AS_PAID = "*"
+
+/**
+ * An amount of the category card: as paid (each currency, the main total big when mixed), or all in one
+ * currency ([mode] "" = the main one), with "≈" when any of it was converted.
+ */
+@Composable
+private fun ChartAmount(
+    paid: Map<String, Long>, mode: String, data: app.wallettracker.data.AppData, style: androidx.compose.ui.text.TextStyle, fontWeight: FontWeight?,
+    /** Inside the donut: a long amount ("≈ 12.314,52 BRL") gets smaller so it stays inside the ring. */
+    shrinkIfLong: Boolean = false,
+) {
+    if (mode == AS_PAID) {
+        app.wallettracker.ui.MixedTotal(paid, data, style = style, fontWeight = fontWeight)
+        return
+    }
+    val target = mode.ifEmpty { data.mainCurrency }
+    val (v, converted) = Calc.inCurrency(data, paid, target)
+    val text = (if (converted) "≈ " else "") + app.wallettracker.ui.formatMoney(v, target, app.wallettracker.ui.theme.LocalPrivacy.current)
+    val scale = if (!shrinkIfLong || text.length <= 11) 1f else if (text.length <= 14) 0.8f else 0.68f
+    Text(text, style = if (scale == 1f) style else style.copy(fontSize = style.fontSize * scale), fontWeight = fontWeight, maxLines = 1)
+}
+
+/**
+ * The currency of "Spending by category": a small pill with the symbol and ▾ ("€ ▾"), opening a short list:
+ * all in the main currency, all in another one, or as paid.
+ */
+@Composable
+private fun CurrencyMenu(mode: String, modes: List<String>, main: String, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val symbols = modes.filter { it != AS_PAID }.map { app.wallettracker.domain.Money.symbol(it.ifEmpty { main }) }
+    fun symbolOf(m: String) = when (m) {
+        AS_PAID -> if (symbols.size <= 2) symbols.joinToString(" + ") else null
+        else -> app.wallettracker.domain.Money.symbol(m.ifEmpty { main })
+    }
+    val currencyName = { code: String -> runCatching { java.util.Currency.getInstance(code).getDisplayName(java.util.Locale.getDefault()) }.getOrDefault(code) }
+    val desc = stringResource(R.string.chart_currency_label)
+    androidx.compose.foundation.layout.Box {
+        androidx.compose.material3.Surface(
+            onClick = { open = true },
+            shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.semantics { contentDescription = desc },
+        ) {
+            Row(Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(symbolOf(mode) ?: stringResource(R.string.chart_as_paid), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            modes.forEach { m ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(if (m == AS_PAID) stringResource(R.string.chart_as_paid) else symbolOf(m).orEmpty(), fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (m == AS_PAID) stringResource(R.string.chart_as_paid_desc) else stringResource(R.string.chart_all_in, currencyName(m.ifEmpty { main })),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    leadingIcon = {
+                        if (m == mode) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
+                        else Spacer(Modifier.size(24.dp))
+                    },
+                    onClick = { onPick(m); open = false },
+                )
+            }
         }
     }
 }

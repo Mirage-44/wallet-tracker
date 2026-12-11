@@ -407,8 +407,12 @@ private fun ActiveFilterChips(data: AppData, filter: TxFilter, onChange: (TxFilt
         }
         filter.places.forEach { p -> RemovableChip(p) { onChange(filter.copy(places = filter.places - p)) } }
         val onlineLabel = stringResource(R.string.place_online)
+        val noCityLabel = stringResource(R.string.map_no_city)
+        filter.countries.forEach { cc ->
+            RemovableChip(app.wallettracker.data.Geo.flag(cc) + " " + app.wallettracker.data.Geo.countryName(cc)) { onChange(filter.copy(countries = filter.countries - cc)) }
+        }
         filter.cities.forEach { k ->
-            val label = if (k == "online") onlineLabel else data.transactions.firstOrNull { it.city.isNotBlank() && app.wallettracker.data.WalletDb.pinKey(it.city, it.country) == k }
+            val label = if (k == "online") onlineLabel else if (k.isEmpty()) noCityLabel else data.transactions.firstOrNull { it.city.isNotBlank() && app.wallettracker.data.WalletDb.pinKey(it.city, it.country) == k }
                 ?.let { app.wallettracker.data.Geo.flag(it.country) + " " + it.city.trim() } ?: k.substringBefore('|')
             RemovableChip(label) { onChange(filter.copy(cities = filter.cities - k)) }
         }
@@ -565,6 +569,10 @@ internal fun FilterContent(data: AppData, filter: TxFilter, onChange: (TxFilter)
             }
             // ---- cities (and "online"), most used first
             val onlineLabel = stringResource(R.string.place_online)
+        val noCityLabel = stringResource(R.string.map_no_city)
+        filter.countries.forEach { cc ->
+            RemovableChip(app.wallettracker.data.Geo.flag(cc) + " " + app.wallettracker.data.Geo.countryName(cc)) { onChange(filter.copy(countries = filter.countries - cc)) }
+        }
             val cities = remember(data) { Calc.spendingByCity(data, data.transactions).map { it.key to (if (it.key == "online") onlineLabel else app.wallettracker.data.Geo.flag(it.country) + " " + it.city) } }
             if (cities.isNotEmpty() || filter.cities.isNotEmpty()) {
                 DropdownField(

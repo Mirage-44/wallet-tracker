@@ -79,6 +79,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setRowTitle(f: app.wallettracker.data.RowField) = prefs.setRowTitle(f)
     val showMainEquivalent: StateFlow<Boolean> = prefs.showMainEquivalent
     fun setShowMainEquivalent(on: Boolean) = prefs.setShowMainEquivalent(on)
+    val chartCurrency: StateFlow<String> = prefs.chartCurrency
+    fun setChartCurrency(c: String) = prefs.setChartCurrency(c)
+    val onlineSameAsStore: StateFlow<Boolean> = prefs.onlineSameAsStore
+    fun setOnlineSameAsStore(on: Boolean) = prefs.setOnlineSameAsStore(on)
     fun setRowSubtitle(f: app.wallettracker.data.RowField) = prefs.setRowSubtitle(f)
     val onboarded: StateFlow<Boolean> = prefs.onboarded
     val lockEnabled: StateFlow<Boolean> = prefs.lockEnabled
@@ -477,12 +481,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteGoal(id: Long) = repo.deleteGoal(id)
     fun addToGoal(id: Long, delta: Long) = repo.addToGoal(id, delta)
 
-    /** New category made on the fly from the entry screen: generic icon, next colour; editable later in Settings. */
-    suspend fun quickAddCategory(name: String, kind: CategoryKind, names: Map<String, String> = emptyMap()): Long {
+    /** New category made on the fly from the entry screen: the icon suggested from its name (or picked), next colour; editable later in Settings. */
+    suspend fun quickAddCategory(name: String, kind: CategoryKind, names: Map<String, String> = emptyMap(), icon: String = "category"): Long {
         val d = data.value
         return repo.addCategory(
             Category(
-                kind = kind, name = name.trim(), icon = "category", names = names,
+                kind = kind, name = name.trim(), icon = icon, names = names,
                 color = Defaults.palette[d.categories.size % Defaults.palette.size].toInt(), sort = d.categories.size,
             )
         )

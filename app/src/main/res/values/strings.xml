@@ -1200,4 +1200,41 @@
     <string name="crypto_manual_hint">Not from the list: its price can\'t be downloaded, type it below</string>
     <string name="crypto_price_manual_hint">Type its price</string>
     <string name="crypto_coin_taken">Already in this account: tap it in the list to change its amount</string>
+    <!-- 11 Dec 2026: "+" asks category or sub-category; icons in their own menu -->
+    <string name="new_what_title">What do you want to add?</string>
+    <string name="new_category_desc">A main group, e.g. Transport</string>
+    <string name="new_subcategory_desc">Inside a category, e.g. Transport › Taxi</string>
+    <string name="choose_parent_category">In which category?</string>
+    <string name="icon_choose">Choose an icon</string>
+    <string name="icon_search">Search icons (e.g. taxi, coffee)</string>
+    <string name="icon_suggested">Suggested for this name</string>
+    <string name="icon_from_name">Chosen from the name</string>
+    <string name="icon_tap_to_change">Tap to change</string>
+    <string name="icon_as_category">Same as the category</string>
+    <string name="icons_food">Food and drink</string>
+    <string name="icons_shopping">Shopping</string>
+    <string name="icons_transport">Transport</string>
+    <string name="icons_home">Home and bills</string>
+    <string name="icons_health">Health, care and sport</string>
+    <string name="icons_fun">Fun and culture</string>
+    <string name="icons_travel">Travel</string>
+    <string name="icons_money">Money, work and study</string>
+    <string name="icons_people">People and family</string>
+    <string name="icons_tech">Tech</string>
+    <string name="icons_other">Other</string>
+    <!-- 11 Dec 2026: map country tap, category card currency, online shop -->
+    <string name="map_whole_country">Whole country</string>
+    <string name="chart_as_paid">As paid</string>
+    <string name="chart_converted_note">≈ = converted at the exchange rate</string>
+    <string name="online_shop">Online shop</string>
+    <string name="online_shop_hint">Website or app, e.g. Amazon</string>
+    <string name="online_shop_same_empty">Same as the store (still empty)</string>
+    <string name="online_same_as_store">Same as store</string>
+    <string name="online_group">Online purchases</string>
+    <string name="online_same_setting">\"Same as store\" already on</string>
+    <string name="online_same_setting_hint">When you switch on \"Bought online\"</string>
+    <string name="chart_currency_label">Currency shown</string>
+    <string name="chart_all_in">All in %1$s</string>
+    <string name="chart_as_paid_desc">Each amount in the currency it was paid in</string>
+    <string name="map_no_city">No city</string>
 </resources>

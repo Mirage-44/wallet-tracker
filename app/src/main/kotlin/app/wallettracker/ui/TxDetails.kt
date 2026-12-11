@@ -46,6 +46,7 @@ import app.wallettracker.data.TxKind
 import app.wallettracker.data.Txn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Luggage
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.Storefront
@@ -145,6 +146,8 @@ fun TxDetailsContent(
             // Where: the city (or online), then the store.
             placeLabel(t.city, t.country, t.online).takeIf { it.isNotBlank() }?.let { add(Triple(Icons.Rounded.Place, ctx.getString(R.string.place_where), it)) }
             if (t.place.isNotBlank()) add(Triple(Icons.Rounded.Storefront, ctx.getString(R.string.place_store), t.place.trim()))
+            // Bought online: the online shop or website (since 11 Dec 2026).
+            if (t.online && t.shop.isNotBlank()) add(Triple(Icons.Rounded.Language, ctx.getString(R.string.online_shop), t.shop.trim()))
             t.tripId?.let { data.tripById[it] }?.let { add(Triple(Icons.Rounded.Luggage, ctx.getString(R.string.trip_label), it.name)) }
             add(Triple(Icons.Rounded.CalendarMonth, ctx.getString(R.string.date), Dates.dayHeader(ctx, t.date).let { day -> if (day.any { it.isDigit() }) day else "$day · ${Dates.short(t.date)}" }))
             when {

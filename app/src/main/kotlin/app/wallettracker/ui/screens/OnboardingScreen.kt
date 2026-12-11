@@ -582,7 +582,7 @@ private fun CategoriesStep(s: SetupState, data: AppData, showErrors: Boolean) {
                 TextButton(onClick = {
                     if (name.isNotBlank()) {
                         val color = Defaults.palette[(data.categories.size + s.newCategories.size) % Defaults.palette.size].toInt()
-                        s.newCategories += Category(id = s.newTempId(), kind = kind, name = name.trim(), icon = "category", color = color)
+                        s.newCategories += Category(id = s.newTempId(), kind = kind, name = name.trim(), icon = app.wallettracker.ui.CategoryIcons.suggest(name, 1).firstOrNull() ?: "category", color = color)
                     }
                     adding = null
                 }) { Text(stringResource(R.string.ok)) }

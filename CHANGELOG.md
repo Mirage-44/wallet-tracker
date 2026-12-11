@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.5.0
+
+- **New sub-categories on the fly**: the "+" in the category menu now asks whether you want a new category or a new sub-category. For a sub-category you pick which category it goes in, type its name, and it's selected in the entry you're writing.
+- **Many more icons, and the right one by itself**: about 250 icons in groups (food, shopping, transport, home and bills, health and sport, fun, travel, money, people, tech…) in their own menu with a search, instead of a long grid. While you type a name, the app picks a fitting icon ("Taxi" or "Uber" → taxi, "Gym" → dumbbell); you can still choose another.
+- **Spending by category in one currency**: a small menu next to the title shows everything in your main currency (the default), all in another of your currencies, or each amount as paid. Amounts that were converted start with "≈", and a short note says so.
+- **Map: tap a country** away from the pins to see what you spent in the whole country, with its cities and what you bought online from a shop there (an online purchase with that country but no city). A country where you spent nothing does nothing, so a stray tap never opens anything. The entries list can now be filtered by country.
+- **Online shop**: when you switch on "Bought online" (in "More options"), a box opens right under it for the online shop or website. A "Same as store" switch copies the store's name, for a shop's own website. Settings → Entries can make that switch start on. The online shop shows in the entry's details and is found by the search.
+- The app's database gets one small addition (the online shop); your data is kept. Backups stay compatible both ways with 2.4.x (older versions simply ignore the online shop).
+
 ## 2.4.1
 
 - **Coin search**: when you add a coin to a crypto account, type its name or symbol and the app suggests it from a built-in list of the 500 biggest coins (e.g. "bit" → Bitcoin, Bitcoin Cash…), with no internet. The app remembers exactly which coin you picked, so two coins with the same symbol are never mixed up.

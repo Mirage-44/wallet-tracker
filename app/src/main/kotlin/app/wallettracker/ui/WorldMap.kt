@@ -102,8 +102,11 @@ fun rememberPlacedCities(data: AppData, spends: List<Calc.CitySpend>): PlacedCit
 
 // ---------------------------------------------------------------- what's under the pins
 
-/** A country ready to draw: colour group, detailed outline, its box, where its name goes. */
-class CountryLayer(val cc: String, val color: Int, val path: Path, val box: Rect, val labelX: Float, val labelY: Float, val minLabel: Float)
+/** A country ready to draw: colour group, detailed outline (also as [rings], for taps), its box, where its name goes. */
+class CountryLayer(
+    val cc: String, val color: Int, val path: Path, val box: Rect, val labelX: Float, val labelY: Float, val minLabel: Float,
+    val rings: List<FloatArray> = emptyList(),
+)
 
 /** A state / province ready to draw. [inRegion]: a province of Italy, France or Spain (its region is named instead, until zoomed in). */
 class StateLayer(val name: String, val path: Path, val box: Rect, val labelX: Float, val labelY: Float, val minLabel: Float, val inRegion: Boolean)
@@ -112,7 +115,26 @@ class StateLayer(val name: String, val path: Path, val box: Rect, val labelX: Fl
 class RegionLabel(val name: String, val x: Float, val y: Float)
 
 /** The political map, built once in the background: the whole world by colour group (low detail), then the detail. */
-class MapLayers(val lowByColor: List<Path>, val countries: List<CountryLayer>, val states: List<StateLayer>, val regions: List<RegionLabel>)
+class MapLayers(val lowByColor: List<Path>, val countries: List<CountryLayer>, val states: List<StateLayer>, val regions: List<RegionLabel>) {
+    /** The country at a map point (x = longitude, y = projected latitude), or null for the sea. Lakes are holes. */
+    fun countryAt(x: Float, y: Float): String? {
+        for (c in countries) {
+            if (c.cc == "--" || !c.box.contains(Offset(x, y))) continue
+            var inside = false
+            for (r in c.rings) {
+                var j = r.size - 2
+                var i = 0
+                while (i < r.size) {
+                    val xi = r[i]; val yi = r[i + 1]; val xj = r[j]; val yj = r[j + 1]
+                    if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside
+                    j = i; i += 2
+                }
+            }
+            if (inside) return c.cc
+        }
+        return null
+    }
+}
 
 private fun ringsPath(rings: List<FloatArray>): Path = Path().apply {
     fillType = PathFillType.EvenOdd // lakes are holes
@@ -142,7 +164,7 @@ internal fun buildLayers(world: List<CountryShape>, states: List<StateShape>): M
             p.close()
         }
     }
-    val countries = world.filter { it.rings.isNotEmpty() }.map { CountryLayer(it.country, it.color.coerceIn(0, 7), ringsPath(it.rings), boxOf(it.rings), it.labelX, it.labelY, it.minLabel) }
+    val countries = world.filter { it.rings.isNotEmpty() }.map { CountryLayer(it.country, it.color.coerceIn(0, 7), ringsPath(it.rings), boxOf(it.rings), it.labelX, it.labelY, it.minLabel, it.rings) }
     val stateLayers = states.filter { it.rings.isNotEmpty() }.map {
         StateLayer(it.name, ringsPath(it.rings), Rect(it.minX, it.minY, it.maxX, it.maxY), it.labelX, it.labelY, it.minLabel, it.region.isNotEmpty())
     }
@@ -278,7 +300,8 @@ private fun pinPath(r: Float, h: Float): Path = Path().apply {
  * (bigger where more was spent, with a glow so it stands out, as the 2.1.0 dots did). Works offline.
  * Two fingers zoom; one finger moves the map only when [panWithOneFinger] (full screen) or once zoomed in,
  * so on a scrolling page the page still scrolls. Double tap zooms in. A tap picks a pin (a group of pins
- * zooms in on them), or (with [onMapTap]) a point.
+ * zooms in on them), or (with [onMapTap]) a point. A tap away from the pins also tells [onCountryTap] which
+ * country it was on (null: the sea); [selectedCountry] is drawn tinted.
  */
 @Composable
 fun WorldMap(
@@ -291,6 +314,8 @@ fun WorldMap(
     panWithOneFinger: Boolean = false,
     onSpot: (MapSpot?) -> Unit = {},
     onMapTap: ((lat: Double, lon: Double) -> Unit)? = null,
+    selectedCountry: String? = null,
+    onCountryTap: ((String?) -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     // The map in the theme's greys, as in 2.1.0: sea, land, borders.
@@ -312,6 +337,8 @@ fun WorldMap(
     val most = remember(spots) { spots.maxOfOrNull { it.spend.amount }?.coerceAtLeast(1L) ?: 1L }
     val currentOnSpot by rememberUpdatedState(onSpot)
     val currentOnMapTap by rememberUpdatedState(onMapTap)
+    val currentOnCountry by rememberUpdatedState(onCountryTap)
+    val currentLayers by rememberUpdatedState(layers)
     val oneFinger by rememberUpdatedState(panWithOneFinger)
     val cities = remember(layers) { Geo.mapCities() }
 
@@ -361,7 +388,13 @@ fun WorldMap(
                     val g = drawn.groups.minByOrNull { hypot(it.at.x - p.x, it.at.y - headUp - p.y) }
                         ?.takeIf { hypot(it.at.x - p.x, it.at.y - headUp - p.y) <= 30.dp.toPx() || hypot(it.at.x - p.x, it.at.y - p.y) <= 22.dp.toPx() }
                     when {
-                        g == null -> currentOnSpot(null)
+                        g == null -> {
+                            currentOnSpot(null)
+                            currentOnCountry?.let { onCountry ->
+                                val w = view.toWorld(size, p)
+                                onCountry(currentLayers?.countryAt(w.x, w.y))
+                            }
+                        }
                         g.spots.size == 1 -> currentOnSpot(g.spots[0])
                         else -> scope.launch { view.animateZoom(size, g.at, 3f) } // a group: zoom in on it
                     }
@@ -389,6 +422,11 @@ fun WorldMap(
                     shown.forEach { drawPath(it.path, land) }
                     if (web >= 3.4f) L.states.forEach { if (it.box.overlaps(vis)) drawPath(it.path, stateBorder, style = Stroke(width = 0.7f * density / k)) }
                     shown.forEach { drawPath(it.path, border, style = Stroke(width = 1.1f * density / k)) }
+                }
+                // The country tapped (its total is shown under the map): tinted in the theme colour.
+                if (selectedCountry != null) L.countries.firstOrNull { it.cc == selectedCountry }?.let { sc ->
+                    drawPath(sc.path, pins.accent.copy(alpha = 0.22f))
+                    drawPath(sc.path, pins.accent.copy(alpha = 0.7f), style = Stroke(width = 1.4f * density / k))
                 }
             }
             drawLabels(L, cities, web, vis, view, measurer, textColor, halo, pinAreas(bySize, most, selected, view))

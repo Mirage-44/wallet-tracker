@@ -27,16 +27,16 @@ All the details are in [PRIVACY.md](PRIVACY.md).
 - **Accounts in any currency** (bank, card, cash, savings…), with totals converted to your main currency.
 - **Crypto accounts**: type how many coins you hold; their value in euro counts in your balance, with prices typed by you or downloaded through Tor. While you type a coin's name the app suggests it from a built-in list of the 500 biggest coins; one it doesn't know can be searched online (through Tor) or typed by hand. Buying or selling is a transfer from or to one of your accounts.
 - **Expenses, income and transfers**, split payments across accounts, places, notes, payment platforms (PayPal and similar).
-- **Categories and sub-categories**, fully editable, with names in Italian and English (an offline translator fills in the other language).
+- **Categories and sub-categories**, fully editable (new ones also right from a new entry), about 250 icons with one suggested from the name, and names in Italian and English (an offline translator fills in the other language).
 - **Fees and refunds linked to a purchase**, including an automatic fee for cards that charge on foreign-currency payments.
 - **One payment, several categories**: a supermarket receipt split into groceries, home and so on.
-- **Where you spent**: city, country and "bought online" for each entry, with suggestions from 150,000+ towns that work offline.
+- **Where you spent**: city, country, store and "bought online" (with the online shop) for each entry, with suggestions from 150,000+ towns that work offline.
 - **Amounts as paid**: each amount in the currency you paid in, with your main currency small below (optional).
 - **Check against a bank statement**: see what's missing in the app and whether the balance matches the bank's.
 - **Trips** (in Charts): a trip to a city with its own budget, limits for each category, and its own list of entries.
 - **Credits and debts**: who owes you and whom you owe, with an address book, due dates and reminders; split a bill with friends. Marking a credit as paid records the money that came in.
 - **Budgets, savings goals, recurring bills** with reminders.
-- **Charts**, a political world map with pins on the cities where you spent, and a monthly summary.
+- **Charts** (spending by category in your main currency, another one, or as paid), a political world map with pins on the cities where you spent (tap a country for its total), and a monthly summary.
 - **Search and filters**: words, amounts, dates, categories, places, people…
 - **Bank statement import from any bank** (see below), with duplicates detected and every line reviewed before saving.
 - **Your Home, your way**: move, resize and hide the Home panels.

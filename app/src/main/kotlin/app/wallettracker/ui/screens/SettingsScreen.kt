@@ -242,6 +242,7 @@ fun SettingsScreen(vm: AppViewModel, nav: SettingsNav) {
         SettingHit(stringResource(R.string.category_translations), "$sData › $sCategories", "traduzione traduci lingua nomi inglese italiano translation translate language names english italian", Icons.Rounded.Translate, nav.categories),
         SettingHit(stringResource(R.string.entries_look), "$sData › $sEntries", "righe riga titolo sottotitolo nota luogo layout rows line title subtitle note place", Icons.Rounded.Receipt, nav.entrySettings),
         SettingHit(stringResource(R.string.entry_scale), "$sData › $sEntries", "dimensione grandezza zoom testo size bigger smaller text", Icons.Rounded.Receipt, nav.entrySettings),
+        SettingHit(stringResource(R.string.online_same_setting), "$sData › $sEntries", "online negozio sito web uguale stesso comprato website shop same store bought", Icons.Rounded.Receipt, nav.entrySettings),
         SettingHit(stringResource(R.string.reminders_title), "$sData › $sEntries", "promemoria notifiche bollette ricorrenti avviso reminders notifications bills recurring", Icons.Rounded.Receipt, nav.entrySettings),
         SettingHit(stringResource(R.string.debt_alerts_title), "$sData › $sEntries", "promemoria scadenza scaduti notifiche avviso crediti debiti reminders overdue due notifications credits debts", Icons.Rounded.Handshake, nav.entrySettings),
         SettingHit(stringResource(R.string.recurring), sData, "ricorrenti abbonamenti bollette affitto stipendio recurring subscriptions bills rent salary", Icons.Rounded.Repeat, nav.recurring),
@@ -635,6 +636,21 @@ fun EntrySettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                         onValueChange = { vm.setEntryScale((it * 20).roundToInt() / 20f) },
                         valueRange = 0.8f..1.4f, steps = 11,
                     )
+                }
+            }
+            // Bought online: does "Same as store" start on? Off unless changed here (the user's choice, 11 Dec 2026).
+            Group(stringResource(R.string.online_group)) {
+                val sameDefault by vm.onlineSameAsStore.collectAsState()
+                Row(
+                    Modifier.fillMaxWidth().clickable { vm.setOnlineSameAsStore(!sameDefault) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.online_same_setting), style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(R.string.online_same_setting_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    androidx.compose.material3.Switch(checked = sameDefault, onCheckedChange = { vm.setOnlineSameAsStore(it) })
                 }
             }
             Group(stringResource(R.string.reminders_group)) {

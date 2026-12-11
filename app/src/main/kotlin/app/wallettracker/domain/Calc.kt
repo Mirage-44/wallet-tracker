@@ -205,6 +205,36 @@ object Calc {
         return m.map { (k, a) -> CitySpend(k, a.city, a.country, a.amount, a.n, a.cur) }.sortedByDescending { it.amount }
     }
 
+    /**
+     * Spending in one country: [total] counts every entry with that country, with or without a city (an online
+     * purchase from a shop in that country counts too: the user's bug report, 11 Dec 2026). [cities]: its cities,
+     * biggest first; [noCity]: the part with no city (key "online" when all of it was bought online, else "").
+     */
+    data class CountrySpend(val total: CitySpend, val cities: List<CitySpend>, val noCity: CitySpend?)
+
+    /** [CountrySpend] of [country] in [txns]; null when nothing was spent there. */
+    fun spendingInCountry(data: AppData, txns: List<Txn>, country: String): CountrySpend? {
+        if (country.isBlank()) return null
+        var amount = 0L; var n = 0; val cur = LinkedHashMap<String, Long>()
+        var noAmount = 0L; var noN = 0; val noCur = LinkedHashMap<String, Long>(); var allOnline = true
+        for (t in txns) {
+            if (t.country != country) continue
+            val v = spendingMain(data, t)
+            if (v <= 0) continue
+            val c = data.currencyOf(t)
+            val paid = spending(t)
+            amount += v; n++; cur[c] = (cur[c] ?: 0L) + paid
+            if (t.city.isBlank()) {
+                noAmount += v; noN++; noCur[c] = (noCur[c] ?: 0L) + paid
+                if (!t.online) allOnline = false
+            }
+        }
+        if (n == 0) return null
+        val cities = spendingByCity(data, txns).filter { it.key != "online" && it.country == country }
+        val noCity = if (noN == 0) null else CitySpend(if (allOnline) "online" else "", "", country, noAmount, noN, noCur)
+        return CountrySpend(CitySpend("country:$country", "", country, amount, n, cur), cities, noCity)
+    }
+
     /** Income and spending (main currency) for each given month. */
     fun monthlyTotals(data: AppData, months: List<YearMonth>): List<InOut> {
         val byMonth = data.transactions.groupBy { YearMonth.from(LocalDate.ofEpochDay(it.date)) }
@@ -256,6 +286,35 @@ object Calc {
             .groupBy { it.subcategoryId?.takeIf { s -> data.subcategoryById.containsKey(s) } }
             .mapValues { (_, l) -> l.sumOf { it.amount } }
             .entries.filter { it.value > 0 }.sortedByDescending { it.value }.map { it.key to it.value }
+
+    /** Same as [spendingBySubcategory], as paid: sub-category (null = none) → currency → amount. */
+    fun spendingBySubcategoryAsPaid(data: AppData, period: Period, categoryId: Long): Map<Long?, Map<String, Long>> {
+        val m = HashMap<Long?, LinkedHashMap<String, Long>>()
+        for (t in data.transactions) {
+            if (!period.contains(t.date) || t.kind != TxKind.EXPENSE || t.link == app.wallettracker.data.LinkKind.FEE) continue
+            val cur = data.currencyOf(t)
+            shares(t).filter { it.categoryId == categoryId }.forEach { s ->
+                val sub = s.subcategoryId?.takeIf { data.subcategoryById.containsKey(it) }
+                val c = m.getOrPut(sub) { LinkedHashMap() }
+                c[cur] = (c[cur] ?: 0L) + s.amount
+            }
+        }
+        return m
+    }
+
+    /**
+     * Amounts paid in several currencies ([paid]: currency → amount) shown in one [target] currency: the total,
+     * and whether any of it was converted (shown with "≈"). An amount in a currency with no rate counts 0.
+     */
+    fun inCurrency(data: AppData, paid: Map<String, Long>, target: String): Pair<Long, Boolean> {
+        var sum = 0L
+        var converted = false
+        for ((c, a) in paid) {
+            if (a == 0L) continue
+            if (c == target) sum += a else { converted = true; sum += data.fx.convertOrNull(a, c, target) ?: 0L }
+        }
+        return sum to converted
+    }
 
     /** One bar of the "spending over time" chart. */
     data class Bucket(val start: LocalDate, val end: LocalDate, val value: Long)

@@ -107,6 +107,16 @@ class Prefs(context: Context) {
     val showMainEquivalent: StateFlow<Boolean> = _showMain.asStateFlow()
     fun setShowMainEquivalent(on: Boolean) { sp.edit().putBoolean("show_main_equivalent", on).apply(); _showMain.value = on }
 
+    /** Charts → "Spending by category": "" = all in the main currency, "*" = as paid, else that currency (converted). */
+    private val _chartCurrency = MutableStateFlow(sp.getString("chart_currency", "") ?: "")
+    val chartCurrency: StateFlow<String> = _chartCurrency.asStateFlow()
+    fun setChartCurrency(c: String) { sp.edit().putString("chart_currency", c).apply(); _chartCurrency.value = c }
+
+    /** A purchase switched to "Bought online" starts with "Same as store" on (off by default: the user's choice, 11 Dec 2026). */
+    private val _onlineSameAsStore = MutableStateFlow(sp.getBoolean("online_same_as_store", false))
+    val onlineSameAsStore: StateFlow<Boolean> = _onlineSameAsStore.asStateFlow()
+    fun setOnlineSameAsStore(on: Boolean) { sp.edit().putBoolean("online_same_as_store", on).apply(); _onlineSameAsStore.value = on }
+
     fun setRowTitle(f: RowField) { sp.edit().putString("row_title", f.name).apply(); _rowTitle.value = f }
     fun setRowSubtitle(f: RowField) { sp.edit().putString("row_subtitle", f.name).apply(); _rowSubtitle.value = f }
 

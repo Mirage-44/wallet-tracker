@@ -186,6 +186,15 @@ fun EditTransactionScreen(
     var city by rememberSaveable { mutableStateOf("") }
     var country by rememberSaveable { mutableStateOf("") }
     var online by rememberSaveable { mutableStateOf(false) }
+    // Bought online: the online shop or website, or "Same as store" (copies the store, locked). 11 Dec 2026.
+    var shop by rememberSaveable { mutableStateOf("") }
+    var shopSame by rememberSaveable { mutableStateOf(false) }
+    val sameDefault by vm.onlineSameAsStore.collectAsState()
+    /** Switches "Bought online"; switched on, "Same as store" starts as chosen in Settings (off unless changed). */
+    fun setOnline(on: Boolean) {
+        if (on && !online) shopSame = sameDefault
+        online = on
+    }
     var tripId by rememberSaveable { mutableStateOf<Long?>(null) }
     /** The trip was chosen by hand (or kept from the saved entry): the date no longer changes it. */
     var tripTouched by rememberSaveable { mutableStateOf(false) }
@@ -299,6 +308,8 @@ fun EditTransactionScreen(
             country = if (t.online && t.country.isBlank()) "" else t.country.ifBlank { vm.lastCountry() }
             countryChosen = t.country.isNotBlank()
             online = t.online
+            shop = t.shop
+            shopSame = t.online && t.shop.isNotBlank() && t.shop.trim().equals(t.place.trim(), ignoreCase = true)
             tripId = t.tripId
             tripTouched = true
             if (t.hasParts) {
@@ -440,6 +451,7 @@ fun EditTransactionScreen(
                     else -> ""
                 },
                 online = !isTransfer && online,
+                shop = if (isTransfer || !online) "" else if (shopSame) place.trim() else shop.trim(),
                 tripId = tripId?.takeIf { id -> data.tripById.containsKey(id) },
                 parts = if (catSplitting && categoryId != null) {
                     val sub = subcategoryId?.takeIf { s -> subsHere.any { it.id == s } }
@@ -453,7 +465,7 @@ fun EditTransactionScreen(
             kind = TxKind.EXPENSE, categoryId = null, subcategoryId = null, splits = emptyList(), place = "", debtId = null,
             accountId = feeParent.accountId ?: feeParent.splits.maxByOrNull { it.amount }?.accountId ?: accountId,
             date = feeParent.date, viaId = feeParent.viaId, city = feeParent.city, country = feeParent.country,
-            online = feeParent.online, tripId = feeParent.tripId, parts = emptyList(),
+            online = feeParent.online, shop = feeParent.shop, tripId = feeParent.tripId, parts = emptyList(),
         ) else base
         if (toSave.country.isNotBlank()) vm.setLastCountry(toSave.country)
         // The fee and the refund filled in on this screen are saved together with the payment, linked to it.
@@ -490,7 +502,8 @@ fun EditTransactionScreen(
     val inUse = buildList {
         tripId?.let { data.tripById[it] }?.let { add(it.name) }
         if (kind != TxKind.TRANSFER) {
-            if (online) add(stringResource(R.string.place_bought_online))
+            // Bought online, and where (the online shop, or the store when "Same as store").
+            if (online) add(stringResource(R.string.place_bought_online) + ((if (shopSame) place else shop).trim().takeIf { it.isNotEmpty() }?.let { ": $it" } ?: ""))
             viaId?.let { id -> data.platforms.firstOrNull { it.id == id } }?.let { add(it.name) }
             if (showExtras && hasFee) add(stringResource(R.string.extra_seg_fee))
             if (showExtras && hasRefund) add(stringResource(R.string.extra_seg_refund))
@@ -554,7 +567,7 @@ fun EditTransactionScreen(
                     categories, data.subcategories, categoryId, subcategoryId,
                     isError = showErrors && link != app.wallettracker.data.LinkKind.FEE, data = data,
                     // New ones can be made right here, without losing what's already typed.
-                    onCreateCategory = { name, names -> vm.quickAddCategory(name, categoryKind, names) },
+                    onCreateCategory = { name, icon, names -> vm.quickAddCategory(name, categoryKind, names, icon) },
                     onCreateSubcategory = { catId, name, emoji, color, names -> vm.quickAddSubcategory(catId, name, emoji, color, names) },
                 ) { c, s ->
                     categoryId = c
@@ -615,7 +628,7 @@ fun EditTransactionScreen(
                         data, PlaceValue(city, country, online),
                         onPlace = {
                             val turnedOnline = it.online && !online
-                            city = it.city; country = it.country; online = it.online
+                            city = it.city; country = it.country; setOnline(it.online)
                             if (turnedOnline && !countryChosen && city.isBlank()) country = ""
                         },
                         onCountryChosen = { countryChosen = true; vm.setLastCountry(it) },
@@ -626,10 +639,11 @@ fun EditTransactionScreen(
                             city = home.city
                             // Bought online with no city: that store's own country, or none ("anywhere"), never the default one.
                             country = if (home.online && home.city.isBlank()) home.country else home.country.ifBlank { country }
-                            online = home.online || online
+                            setOnline(home.online || online)
                             if (home.country.isNotBlank()) { countryChosen = true; vm.setLastCountry(home.country) }
                         }
                     }
+
                 }
             }
             if (kind == TxKind.TRANSFER) noteField()
@@ -683,10 +697,22 @@ fun EditTransactionScreen(
                 OptionRow(Icons.AutoMirrored.Rounded.Undo, stringResource(R.string.refund_row), refund?.let { formatMoney(it, currency, privacy) } ?: none, onClick = { editRefund = true }, valueStrong = refund != null)
             }
             OptionSwitchRow(Icons.Rounded.Language, stringResource(R.string.place_bought_online), online) { on ->
-                online = on
+                setOnline(on)
                 // Online: no country unless one was picked for it ("Ovunque"); back in a shop: the usual country again.
                 if (on && !countryChosen && city.isBlank()) country = ""
                 if (!on && country.isBlank()) country = vm.lastCountry()
+            }
+            // Ticked: the online shop opens right under it, in this same panel (the user's wish, 11 Dec 2026).
+            AnimatedVisibility(
+                visible = online,
+                enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(280), expandFrom = Alignment.Top) +
+                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(280, delayMillis = 60)),
+                exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(220), shrinkTowards = Alignment.Top) +
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)),
+            ) {
+                app.wallettracker.ui.OptionSubPanel {
+                    app.wallettracker.ui.OnlineShopField(data, shop, place, shopSame, onChange = { shop = it }) { shopSame = it }
+                }
             }
             if (kind == TxKind.EXPENSE) {
                 // One bill, several categories (e.g. a club: ticket, drinks and food on the same bill): the parts open under it.
@@ -1195,7 +1221,8 @@ private fun OptionsSheet(onDismiss: () -> Unit, content: @Composable androidx.co
 private fun SmallSheet(title: String, onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         app.wallettracker.ui.InlineKeypad {
-            Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
+            // imePadding: the online shop is typed with the phone keyboard, which must not cover it.
+            Column(Modifier.weight(1f, fill = false).fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
                 Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 8.dp))
                 content()
             }

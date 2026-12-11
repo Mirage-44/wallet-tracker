@@ -34,6 +34,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -157,6 +158,29 @@ fun OptionRow(
     }
 }
 
+/**
+ * What belongs to the option just above it (the online shop under "Comprato online"): indented under that option's
+ * name, joined to its icon by a thin line, on a soft panel, so it reads as part of that option and not as one more
+ * row of the list (the user's wish, 11 Dec 2026).
+ */
+@Composable
+fun OptionSubPanel(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val line = scheme.primary.copy(alpha = 0.5f)
+    Row(
+        Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 12.dp).drawBehind {
+            // From under the option's icon (22 dp wide, 4 dp in) down the whole panel.
+            val x = 15.dp.toPx()
+            // It starts just under the icon, above this panel (where nothing else is drawn: the option's line starts at 42 dp).
+            drawLine(line, androidx.compose.ui.geometry.Offset(x, -16.dp.toPx()), androidx.compose.ui.geometry.Offset(x, size.height), 2.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+        },
+    ) {
+        Spacer(Modifier.width(42.dp)) // where the option's name starts
+        Surface(color = scheme.surfaceContainerHigh, shape = WShape.field, modifier = Modifier.weight(1f)) {
+            Column(Modifier.padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
+        }
+    }
+}
 /** An option that's on or off: the same slim row, with a small switch (the whole row toggles it). */
 @Composable
 fun OptionSwitchRow(icon: ImageVector, title: String, checked: Boolean, onChange: (Boolean) -> Unit) {

@@ -466,7 +466,10 @@ fun CategoryEditScreen(vm: AppViewModel, categoryId: Long, kind: CategoryKind, o
     val names = app.wallettracker.ui.rememberNamesState(name, existing?.names ?: emptyMap())
     // A built-in category keeping its own name is translated by the app; any other name gets both languages.
     val custom = defaultName == null || name.trim() != defaultName
-    var icon by rememberSaveable { mutableStateOf(existing?.icon ?: "category") }
+    // A new category's icon follows its name (the best suggestion) until one is picked by hand.
+    var picked by rememberSaveable { mutableStateOf(existing?.icon) }
+    val icon = picked ?: CategoryIcons.suggest(name, 1).firstOrNull() ?: "category"
+    var choosingIcon by remember { mutableStateOf(false) }
     var color by rememberSaveable { mutableIntStateOf(existing?.color ?: Defaults.palette[data.categories.size % Defaults.palette.size].toInt()) }
     var archived by rememberSaveable { mutableStateOf(existing?.archived ?: false) }
     var showErrors by remember { mutableStateOf(false) }
@@ -507,28 +510,19 @@ fun CategoryEditScreen(vm: AppViewModel, categoryId: Long, kind: CategoryKind, o
         Label(stringResource(R.string.subcategories))
         if (existing != null) SubcategoriesEditor(vm, existing)
         else Text(stringResource(R.string.subcategories_after_save), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Label(stringResource(R.string.icon))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            CategoryIcons.all.forEach { (key, vector) ->
-                val selected = key == icon
-                Box(
-                    Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(if (selected) Color(color) else MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .clickable { icon = key },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(vector, null, tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
+        // The icons have their own menu now (the user's wish, 11 Dec 2026: the grid was "long as hell").
+        app.wallettracker.ui.IconField(icon, Color(color), auto = picked == null) { choosingIcon = true }
         Label(stringResource(R.string.color))
         ColorPicker(color) { color = it }
         if (existing != null) {
             SwitchRow(stringResource(R.string.archive_category), stringResource(R.string.archive_category_hint), archived) { archived = it }
             DeleteButton { confirmDelete = true }
         }
+    }
+
+    if (choosingIcon) app.wallettracker.ui.IconPickerSheet(icon, Color(color), nameForSuggestions = name, onDismiss = { choosingIcon = false }) {
+        picked = it
+        choosingIcon = false
     }
 
     if (confirmDelete && existing != null) {

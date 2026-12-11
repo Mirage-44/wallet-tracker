@@ -95,7 +95,7 @@ fun CategoryFields(
     categoryId: Long?,
     subcategoryId: Long?,
     showErrors: Boolean,
-    onCreateCategory: (suspend (String, Map<String, String>) -> Long)? = null,
+    onCreateCategory: (suspend (name: String, icon: String, names: Map<String, String>) -> Long)? = null,
     onCreateSubcategory: (suspend (categoryId: Long, name: String, icon: String, color: Int?, names: Map<String, String>) -> Long)? = null,
     /** For "most used" order (how often each category / sub-category is used). */
     data: app.wallettracker.data.AppData? = null,
@@ -165,7 +165,7 @@ fun CompactCategoryField(
     isError: Boolean,
     data: app.wallettracker.data.AppData?,
     modifier: Modifier = Modifier,
-    onCreateCategory: (suspend (String, Map<String, String>) -> Long)? = null,
+    onCreateCategory: (suspend (name: String, icon: String, names: Map<String, String>) -> Long)? = null,
     onCreateSubcategory: (suspend (categoryId: Long, name: String, icon: String, color: Int?, names: Map<String, String>) -> Long)? = null,
     onChange: (categoryId: Long?, subcategoryId: Long?) -> Unit,
 ) {
@@ -253,7 +253,7 @@ private fun CategoryMenu(
     categories: List<Category>,
     subcategories: List<Subcategory>,
     startIn: Long?,
-    onCreateCategory: (suspend (String, Map<String, String>) -> Long)?,
+    onCreateCategory: (suspend (name: String, icon: String, names: Map<String, String>) -> Long)?,
     onCreateSubcategory: (suspend (Long, String, String, Int?, Map<String, String>) -> Long)?,
     data: app.wallettracker.data.AppData?,
     onPick: (Long, Long?) -> Unit,
@@ -265,6 +265,12 @@ private fun CategoryMenu(
     var inCategory by remember { mutableStateOf(startIn) }
     var query by remember { mutableStateOf("") }
     var newItem by remember { mutableStateOf<NewItem?>(null) }
+    // "+" on the list of categories asks first: a new category or a new sub-category (the user's wish, 11 Dec 2026).
+    var askWhat by remember { mutableStateOf(false) }
+    // A new sub-category: first its category is picked from the list; [pendingName] = what was typed in the search.
+    var pickParent by remember { mutableStateOf(false) }
+    var pendingName by remember { mutableStateOf("") }
+    fun startSub() { pendingName = query.trim(); query = ""; pickParent = true }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     // In the order the user chose (most used first by default); the sort button sits next to "+".
     val byName = remember(categories, sort) {
@@ -277,24 +283,34 @@ private fun CategoryMenu(
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.85f).imePadding().padding(horizontal = 16.dp)) {
             // Header
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
-                if (current != null) {
+                if (pickParent) {
+                    IconButton(onClick = { pickParent = false; query = pendingName }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
+                } else if (current != null) {
                     IconButton(onClick = { inCategory = null; query = "" }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
                     IconBadge(CategoryIcons.get(current.icon), Color(current.color), size = 32.dp)
                     Spacer(Modifier.width(10.dp))
                 }
                 Text(
-                    current?.displayName(ctx) ?: stringResource(R.string.category),
+                    when {
+                        pickParent -> stringResource(R.string.choose_parent_category)
+                        else -> current?.displayName(ctx) ?: stringResource(R.string.category)
+                    },
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(start = if (current == null) 8.dp else 0.dp).weight(1f),
+                    modifier = Modifier.padding(start = if (current == null && !pickParent) 8.dp else 0.dp).weight(1f),
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                CategorySortButton()
-                // "+" = new category here, or a new sub-category inside the open category.
-                // Whatever is typed in the search is used as the starting name.
-                val canAdd = if (current == null) onCreateCategory != null else onCreateSubcategory != null
+                if (!pickParent) CategorySortButton()
+                // "+" = on the list of categories: a new category or a new sub-category (asked); inside a category:
+                // a new sub-category of it. Whatever is typed in the search is used as the starting name.
+                val canAdd = !pickParent && if (current == null) onCreateCategory != null || onCreateSubcategory != null else onCreateSubcategory != null
                 if (canAdd) {
                     FilledTonalIconButton(onClick = {
-                        newItem = if (current == null) NewItem.Cat(query.trim()) else NewItem.Sub(current.id, query.trim())
+                        when {
+                            current != null -> newItem = NewItem.Sub(current.id, query.trim())
+                            onCreateCategory != null && onCreateSubcategory != null -> askWhat = true
+                            onCreateCategory != null -> newItem = NewItem.Cat(query.trim())
+                            else -> startSub()
+                        }
                     }) {
                         Icon(Icons.Rounded.Add, stringResource(if (current == null) R.string.new_category else R.string.add_subcategory))
                     }
@@ -303,7 +319,7 @@ private fun CategoryMenu(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text(stringResource(if (current == null) R.string.search_category else R.string.search_subcategory)) },
+                placeholder = { Text(stringResource(if (pickParent) R.string.choose_category else if (current == null) R.string.search_category else R.string.search_subcategory)) },
                 leadingIcon = { Icon(Icons.Rounded.Search, null) },
                 trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, stringResource(R.string.close)) } },
                 singleLine = true,
@@ -314,7 +330,16 @@ private fun CategoryMenu(
 
             val q = query.trim().searchable()
             LazyColumn(Modifier.fillMaxWidth()) {
-                if (current != null) {
+                if (pickParent) {
+                    // Which category the new sub-category goes into: every category, no arrows.
+                    val list = byName.filter { q.isEmpty() || it.displayName(ctx).searchable().contains(q) }
+                    items(list, key = { "p${it.id}" }) { c ->
+                        MenuRow(c.displayName(ctx), subtitle = null, icon = c.icon, color = c.color, more = false) {
+                            newItem = NewItem.Sub(c.id, pendingName)
+                        }
+                    }
+                    if (list.isEmpty()) item { NoResults() }
+                } else if (current != null) {
                     // A category's sub-categories.
                     val all = subsOf[current.id] ?: emptyList()
                     val list = all.filter { q.isEmpty() || it.allNames().any { n -> n.searchable().contains(q) } }
@@ -361,18 +386,25 @@ private fun CategoryMenu(
         }
     }
 
+    if (askWhat) NewWhatDialog(
+        onDismiss = { askWhat = false },
+        onCategory = { askWhat = false; newItem = NewItem.Cat(query.trim()) },
+        onSubcategory = { askWhat = false; startSub() },
+    )
+
     when (val item = newItem) {
         null -> Unit
         is NewItem.Cat -> NameDialog(
             title = stringResource(R.string.new_category),
             hint = stringResource(R.string.new_category_quick_hint),
             prefill = item.prefill,
+            color = Color(app.wallettracker.data.Defaults.palette[categories.size % app.wallettracker.data.Defaults.palette.size].toInt()),
             taken = { n -> categories.any { it.displayName(ctx).searchable() == n.trim().searchable() } },
             onDismiss = { newItem = null },
-        ) { name, names ->
+        ) { name, icon, names ->
             newItem = null
             scope.launch {
-                val id = onCreateCategory?.invoke(name, names) ?: return@launch
+                val id = onCreateCategory?.invoke(name, icon, names) ?: return@launch
                 // Straight to its (empty) sub-categories: add one, or use the category on its own.
                 query = ""
                 inCategory = id
@@ -396,10 +428,72 @@ private fun CategoryMenu(
     }
 }
 
+/**
+ * "+" on the list of categories: a new category, or a new sub-category inside one. Two big tiles, each with a
+ * small picture of what it makes (a category's badge; a badge with a smaller one on it), its name and an example.
+ */
 @Composable
-private fun NameDialog(title: String, hint: String?, prefill: String, taken: (String) -> Boolean, onDismiss: () -> Unit, onCreate: (String, Map<String, String>) -> Unit) {
+private fun NewWhatDialog(onDismiss: () -> Unit, onCategory: () -> Unit, onSubcategory: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        // No badge on top (the user didn't like the round "+", 11 Dec 2026): the title, then the two tiles.
+        title = { Text(stringResource(R.string.new_what_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                NewWhatChoice(stringResource(R.string.new_category), stringResource(R.string.new_category_desc), onCategory) {
+                    IconBadge(CategoryIcons.get("bus"), scheme.primary, size = 48.dp)
+                }
+                NewWhatChoice(stringResource(R.string.add_subcategory), stringResource(R.string.new_subcategory_desc), onSubcategory) { tile ->
+                    // The category's badge with its sub-category's smaller one on it.
+                    Box(Modifier.size(52.dp)) {
+                        IconBadge(CategoryIcons.get("bus"), scheme.primary, size = 42.dp)
+                        Box(
+                            Modifier.align(Alignment.BottomEnd).size(28.dp).clip(CircleShape).background(tile).padding(2.dp)
+                                .clip(CircleShape).background(scheme.primary),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(CategoryIcons.get("taxi"), null, Modifier.size(15.dp), tint = scheme.onPrimary) }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** One tile of [NewWhatDialog]: picture, name, example, and an arrow. */
+@Composable
+private fun NewWhatChoice(title: String, text: String, onClick: () -> Unit, picture: @Composable (tileColor: Color) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val tile = scheme.surfaceContainerHighest
+    Surface(
+        onClick = onClick, shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp), color = tile,
+        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.6f)), modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(start = 12.dp, end = 6.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) { picture(tile) }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(text, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = scheme.onSurfaceVariant)
+        }
+    }
+}
+/** A new category made on the fly: name (its icon is suggested from it, tap to change), translation. */
+@Composable
+private fun NameDialog(
+    title: String, hint: String?, prefill: String, color: Color, taken: (String) -> Boolean, onDismiss: () -> Unit,
+    onCreate: (name: String, icon: String, names: Map<String, String>) -> Unit,
+) {
     var text by remember { mutableStateOf(prefill.replaceFirstChar { it.uppercase() }) }
     val names = rememberNamesState(text, emptyMap())
+    // The icon follows the name until one is picked by hand.
+    var picked by remember { mutableStateOf<String?>(null) }
+    val icon = picked ?: CategoryIcons.suggest(text, 1).firstOrNull() ?: "category"
+    var choosing by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val exists = text.isNotBlank() && taken(text)
@@ -416,15 +510,17 @@ private fun NameDialog(title: String, hint: String?, prefill: String, taken: (St
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
+                IconField(icon, color, auto = picked == null) { choosing = true }
                 NameTranslation(text, names)
                 if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = {
-            TextButton(enabled = text.isNotBlank() && !exists, onClick = { onCreate(text.trim(), names.names(text)) }) { Text(stringResource(R.string.create)) }
+            TextButton(enabled = text.isNotBlank() && !exists, onClick = { onCreate(text.trim(), icon, names.names(text)) }) { Text(stringResource(R.string.create)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+    if (choosing) IconPickerSheet(icon, color, nameForSuggestions = text, onDismiss = { choosing = false }) { picked = it; choosing = false }
 }
 
 /**
@@ -445,7 +541,10 @@ fun SubcategoryDialog(
     val ctx = LocalContext.current
     var name by remember { mutableStateOf(initial?.label(ctx) ?: prefillName.replaceFirstChar { it.uppercase() }) }
     val names = rememberNamesState(name, initial?.names ?: emptyMap())
-    var icon by remember { mutableStateOf(initial?.icon ?: "") }
+    // The icon follows the name (the best suggestion) until one is picked by hand; "" = the category's own icon.
+    var picked by remember { mutableStateOf(initial?.icon) }
+    val icon = picked ?: CategoryIcons.suggest(name, 1).firstOrNull() ?: ""
+    var choosing by remember { mutableStateOf(false) }
     var color by remember { mutableStateOf(initial?.color) }
     val exists = name.isNotBlank() && taken(name)
     val shown = Color(color ?: categoryColor)
@@ -454,30 +553,18 @@ fun SubcategoryDialog(
         title = { Text(title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(CategoryIcons.get(icon.ifBlank { categoryIcon ?: "category" }), shown, size = 48.dp)
-                    Spacer(Modifier.width(12.dp))
-                    OutlinedTextField(
-                        value = name, onValueChange = { name = it; names.onTyped(it) }, singleLine = true, shape = WShape.field,
-                        label = { Text(stringResource(R.string.name)) }, isError = exists,
-                        supportingText = if (exists) ({ Text(stringResource(R.string.subcategory_exists)) }) else null,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                OutlinedTextField(
+                    value = name, onValueChange = { name = it; names.onTyped(it) }, singleLine = true, shape = WShape.field,
+                    label = { Text(stringResource(R.string.name)) }, isError = exists,
+                    supportingText = if (exists) ({ Text(stringResource(R.string.subcategory_exists)) }) else null,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                IconField(
+                    icon.ifBlank { categoryIcon ?: "category" }, shown, auto = picked == null && icon.isNotEmpty(),
+                    valueText = if (icon.isEmpty()) stringResource(R.string.icon_as_category) else null,
+                ) { choosing = true }
                 NameTranslation(name, names)
-                Text(stringResource(R.string.icon), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    CategoryIcons.all.forEach { (key, vector) ->
-                        val sel = key == icon
-                        Box(
-                            Modifier.size(40.dp).clip(CircleShape)
-                                .background(if (sel) shown else MaterialTheme.colorScheme.surfaceContainerHighest)
-                                .clickable { icon = if (sel) "" else key },
-                            contentAlignment = Alignment.Center,
-                        ) { Icon(vector, null, Modifier.size(22.dp), tint = if (sel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant) }
-                    }
-                }
                 Text(stringResource(R.string.color), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FilterChip(
                     selected = color == null, onClick = { color = null },
@@ -494,6 +581,107 @@ fun SubcategoryDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+    if (choosing) IconPickerSheet(
+        icon, shown, nameForSuggestions = name, categoryIcon = categoryIcon ?: "category",
+        onDismiss = { choosing = false },
+    ) { picked = it; choosing = false }
+}
+
+/**
+ * The icon, as one field (the user's wish, 11 Dec 2026: the long grid of icons moved into its own menu).
+ * [auto]: chosen by itself from the name, until the user picks one.
+ */
+@Composable
+fun IconField(icon: String, color: Color, auto: Boolean, valueText: String? = null, onClick: () -> Unit) {
+    PickerField(
+        label = stringResource(R.string.icon),
+        value = valueText ?: stringResource(if (auto) R.string.icon_from_name else R.string.icon_tap_to_change),
+        placeholder = "",
+        leading = { IconBadge(CategoryIcons.get(icon), color, size = 32.dp) },
+        isError = false,
+        onClick = onClick,
+    )
+}
+
+/**
+ * The icon menu: a search on top, then the icons that fit the name ("Consigliate"), then every icon by group.
+ * [categoryIcon]: for a sub-category, the first choice is "as the category" (returned as "").
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun IconPickerSheet(
+    selected: String, color: Color, nameForSuggestions: String, categoryIcon: String? = null,
+    onDismiss: () -> Unit, onPick: (String) -> Unit,
+) {
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var query by remember { mutableStateOf("") }
+    val suggested = remember(nameForSuggestions) { CategoryIcons.suggest(nameForSuggestions, 8) }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.85f).imePadding().padding(horizontal = 16.dp)) {
+            Text(
+                stringResource(R.string.icon_choose), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
+            )
+            OutlinedTextField(
+                value = query, onValueChange = { query = it },
+                placeholder = { Text(stringResource(R.string.icon_search)) },
+                leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, stringResource(R.string.close)) } },
+                singleLine = true, shape = WShape.field, modifier = Modifier.fillMaxWidth(),
+            )
+            LazyColumn(Modifier.fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
+                if (query.isNotBlank()) {
+                    val found = CategoryIcons.search(query)
+                    item { if (found.isEmpty()) NoResults() else IconGrid(found, selected, color, onPick) }
+                } else {
+                    if (categoryIcon != null) item {
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 12.dp).clip(WShape.field).clickable { onPick("") }.padding(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconBadge(CategoryIcons.get(categoryIcon), color, size = 40.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Text(stringResource(R.string.icon_as_category), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            if (selected.isEmpty()) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    if (suggested.isNotEmpty()) item {
+                        IconGroupTitle(stringResource(R.string.icon_suggested))
+                        IconGrid(suggested, selected, color, onPick)
+                    }
+                    CategoryIcons.groups.forEach { g ->
+                        item(key = g.title) {
+                            IconGroupTitle(stringResource(g.title))
+                            IconGrid(g.keys, selected, color, onPick)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IconGroupTitle(text: String) {
+    Text(
+        text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp),
+    )
+}
+
+@Composable
+private fun IconGrid(keys: List<String>, selected: String, color: Color, onPick: (String) -> Unit) {
+    FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        keys.forEach { key ->
+            val sel = key == selected
+            Box(
+                Modifier.size(48.dp).clip(CircleShape)
+                    .background(if (sel) color else MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .clickable { onPick(key) },
+                contentAlignment = Alignment.Center,
+            ) { Icon(CategoryIcons.get(key), null, Modifier.size(24.dp), tint = if (sel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
 }
 
 @Composable

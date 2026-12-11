@@ -90,14 +90,29 @@ import app.wallettracker.ui.theme.WShape
 import app.wallettracker.ui.tourTarget
 
 /** Opens the entries of one city (or "online") in the period. */
-private fun openCity(vm: AppViewModel, period: Period, key: String, onOpenFiltered: () -> Unit) {
-    vm.filter.value = TxFilter(cities = setOf(key), from = period.start?.toEpochDay(), to = period.end?.toEpochDay())
+private fun openCity(vm: AppViewModel, period: Period, key: String, onOpenFiltered: () -> Unit) = openCities(vm, period, setOf(key), onOpenFiltered)
+
+/** Opens the entries of these cities in the period (a whole country: all its cities). */
+private fun openCities(vm: AppViewModel, period: Period, keys: Set<String>, onOpenFiltered: () -> Unit) {
+    vm.filter.value = TxFilter(cities = keys, from = period.start?.toEpochDay(), to = period.end?.toEpochDay())
     onOpenFiltered()
 }
 
-/** One city (or online) in a list: flag, name, how many entries, amount. */
+/**
+ * Opens the entries of a whole country in the period: with a city or not (an online purchase from a shop there).
+ * [cityKey]: only one part of it, e.g. "online" (what was bought online with no city).
+ */
+private fun openCountry(vm: AppViewModel, period: Period, cc: String, cityKey: String?, onOpenFiltered: () -> Unit) {
+    vm.filter.value = TxFilter(
+        countries = setOf(cc), cities = cityKey?.let { setOf(it) } ?: emptySet(),
+        from = period.start?.toEpochDay(), to = period.end?.toEpochDay(),
+    )
+    onOpenFiltered()
+}
+
+/** One city (or online, or a [wholeCountry]) in a list: flag, name, how many entries, amount. */
 @Composable
-private fun CityRow(s: Calc.CitySpend, data: AppData, onClick: () -> Unit) {
+private fun CityRow(s: Calc.CitySpend, data: AppData, wholeCountry: Boolean = false, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(WShape.field).clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -112,9 +127,20 @@ private fun CityRow(s: Calc.CitySpend, data: AppData, onClick: () -> Unit) {
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(if (s.key == "online") stringResource(R.string.place_online) else s.city, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                listOf(Geo.countryName(s.country), pluralStringResource(R.plurals.map_entries, s.entries, s.entries)).filter { it.isNotBlank() }.joinToString(" · "),
+                when {
+                    s.key == "online" -> stringResource(R.string.place_online)
+                    wholeCountry -> Geo.countryName(s.country)
+                    s.city.isBlank() -> stringResource(R.string.map_no_city)
+                    else -> s.city
+                },
+                fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                listOf(
+                    if (wholeCountry) stringResource(R.string.map_whole_country) else Geo.countryName(s.country),
+                    pluralStringResource(R.plurals.map_entries, s.entries, s.entries),
+                ).filter { it.isNotBlank() }.joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -128,11 +154,15 @@ private fun CityRow(s: Calc.CitySpend, data: AppData, onClick: () -> Unit) {
 
 @Composable
 fun SpendingMapCard(vm: AppViewModel, data: AppData, period: Period, onOpenMap: (pin: Boolean) -> Unit, onOpenFiltered: () -> Unit, onStoreCities: () -> Unit = {}) {
-    val spends = remember(data, period) { Calc.spendingByCity(data, data.transactions.filter { period.contains(it.date) }) }
+    val inPeriod = remember(data, period) { data.transactions.filter { period.contains(it.date) } }
+    val spends = remember(inPeriod) { Calc.spendingByCity(data, inPeriod) }
     val placed = rememberPlacedCities(data, spends)
     val shapes = rememberWorld()
     val view = remember { MapView() }
     var selected by remember { mutableStateOf<String?>(null) }
+    // A country tapped away from the pins (only one with expenses in the period; online ones with that country count).
+    var country by remember { mutableStateOf<String?>(null) }
+    val countryRow = remember(inPeriod, country) { country?.let { Calc.spendingInCountry(data, inPeriod, it) } }
     val currency = data.mainCurrency
     SectionCard(Modifier.tourTarget("charts_map")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -143,7 +173,12 @@ fun SpendingMapCard(vm: AppViewModel, data: AppData, period: Period, onOpenMap: 
         }
         Spacer(Modifier.height(8.dp))
         Box(Modifier.fillMaxWidth().aspectRatio(WORLD_ASPECT).clip(WShape.field)) {
-            WorldMap(shapes, placed?.spots.orEmpty(), view, Modifier.fillMaxSize(), selected = selected, onSpot = { selected = it?.spend?.key })
+            WorldMap(
+                shapes, placed?.spots.orEmpty(), view, Modifier.fillMaxSize(), selected = selected,
+                onSpot = { selected = it?.spend?.key; if (it != null) country = null },
+                selectedCountry = countryRow?.total?.country,
+                onCountryTap = { cc -> country = cc?.takeIf { Calc.spendingInCountry(data, inPeriod, it) != null } },
+            )
             if (view.zoomed) {
                 FilledTonalIconButton(onClick = { view.reset() }, Modifier.align(Alignment.TopEnd).padding(4.dp).size(36.dp)) {
                     Icon(Icons.Rounded.ZoomOutMap, stringResource(R.string.map_whole), Modifier.size(18.dp))
@@ -156,10 +191,18 @@ fun SpendingMapCard(vm: AppViewModel, data: AppData, period: Period, onOpenMap: 
             return@SectionCard
         }
         Spacer(Modifier.height(8.dp))
-        // The tapped dot first, then the top cities.
-        val chosen = placed?.spots?.firstOrNull { it.spend.key == selected }?.spend
-        val top = spends.filter { it.key != "online" && it.key != chosen?.key }.take(if (chosen != null) 4 else 5)
-        (listOfNotNull(chosen) + top).forEach { s -> CityRow(s, data) { openCity(vm, period, s.key, onOpenFiltered) } }
+        // A tapped country: its total, then its top cities and what has no city (bought online), so they add up.
+        // Otherwise the tapped dot first, then the top cities.
+        if (countryRow != null) {
+            val cc = countryRow.total.country
+            CityRow(countryRow.total, data, wholeCountry = true) { openCountry(vm, period, cc, null, onOpenFiltered) }
+            countryRow.cities.take(4).forEach { s -> CityRow(s, data) { openCity(vm, period, s.key, onOpenFiltered) } }
+            countryRow.noCity?.let { s -> CityRow(s, data) { openCountry(vm, period, cc, s.key, onOpenFiltered) } }
+        } else {
+            val chosen = placed?.spots?.firstOrNull { it.spend.key == selected }?.spend
+            val top = spends.filter { it.key != "online" && it.key != chosen?.key }.take(if (chosen != null) 4 else 5)
+            (listOfNotNull(chosen) + top).forEach { s -> CityRow(s, data) { openCity(vm, period, s.key, onOpenFiltered) } }
+        }
         placed?.online?.let { s -> CityRow(s, data) { openCity(vm, period, s.key, onOpenFiltered) } }
         val unplaced = placed?.unplaced.orEmpty()
         if (unplaced.isNotEmpty()) {
@@ -272,11 +315,14 @@ fun MapScreen(vm: AppViewModel, startPinning: Boolean, onBack: () -> Unit, onOpe
     val ctx = LocalContext.current
     val data by vm.data.collectAsState()
     val period by vm.chartPeriod.collectAsState()
-    val spends = remember(data, period) { Calc.spendingByCity(data, data.transactions.filter { period.contains(it.date) }) }
+    val inPeriod = remember(data, period) { data.transactions.filter { period.contains(it.date) } }
+    val spends = remember(inPeriod) { Calc.spendingByCity(data, inPeriod) }
     val placed = rememberPlacedCities(data, spends)
     val shapes = rememberWorld()
     val view = remember { MapView(cover = true) }
     var selected by remember { mutableStateOf<String?>(null) }
+    var country by remember { mutableStateOf<String?>(null) }
+    val countryRow = remember(inPeriod, country) { country?.let { Calc.spendingInCountry(data, inPeriod, it) } }
     // Placing cities on the map: those not in the world list, one after the other (or one chosen to correct).
     var pinning by rememberSaveable { mutableStateOf(startPinning) }
     var fix by remember { mutableStateOf<Calc.CitySpend?>(null) }
@@ -306,8 +352,10 @@ fun MapScreen(vm: AppViewModel, startPinning: Boolean, onBack: () -> Unit, onOpe
             WorldMap(
                 shapes, placed?.spots.orEmpty(), view, Modifier.fillMaxSize(),
                 selected = if (target == null) selected else null, marker = marker, panWithOneFinger = true,
-                onSpot = { selected = it?.spend?.key },
+                onSpot = { selected = it?.spend?.key; if (it != null) country = null },
                 onMapTap = if (target != null) { lat, lon -> marker = lat to lon } else null,
+                selectedCountry = if (target == null) countryRow?.total?.country else null,
+                onCountryTap = { cc -> country = cc?.takeIf { Calc.spendingInCountry(data, inPeriod, it) != null } },
             )
             Column(Modifier.align(Alignment.TopEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SmallFloatingActionButton(onClick = { view.zoomBy(2f) }) { Icon(Icons.Rounded.Add, stringResource(R.string.map_zoom_in)) }
@@ -358,6 +406,13 @@ fun MapScreen(vm: AppViewModel, startPinning: Boolean, onBack: () -> Unit, onOpe
                                 Button(onClick = { openCity(vm, period, spot.spend.key, onOpenFiltered) }, modifier = Modifier.weight(1f), shape = WShape.button) {
                                     Text(stringResource(R.string.see_entries), maxLines = 1)
                                 }
+                            }
+                        }
+                        countryRow != null -> {
+                            val cc = countryRow.total.country
+                            CityRow(countryRow.total, data, wholeCountry = true) { openCountry(vm, period, cc, null, onOpenFiltered) }
+                            Button(onClick = { openCountry(vm, period, cc, null, onOpenFiltered) }, modifier = Modifier.fillMaxWidth(), shape = WShape.button) {
+                                Text(stringResource(R.string.see_entries), maxLines = 1)
                             }
                         }
                         unplaced.isNotEmpty() -> Row(verticalAlignment = Alignment.CenterVertically) {

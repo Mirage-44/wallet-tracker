@@ -1197,4 +1197,41 @@
     <string name="crypto_manual_hint">Non è dalla lista: il prezzo non si può scaricare, scrivilo qui sotto</string>
     <string name="crypto_price_manual_hint">Scrivi il suo prezzo</string>
     <string name="crypto_coin_taken">Già in questo conto: toccala nella lista per cambiarne la quantità</string>
+    <!-- 11 Dec 2026: "+" chiede categoria o sottocategoria; icone in un menu a parte -->
+    <string name="new_what_title">Cosa vuoi aggiungere?</string>
+    <string name="new_category_desc">Un gruppo principale, es. Trasporti</string>
+    <string name="new_subcategory_desc">Dentro una categoria, es. Trasporti › Taxi</string>
+    <string name="choose_parent_category">In quale categoria?</string>
+    <string name="icon_choose">Scegli un\'icona</string>
+    <string name="icon_search">Cerca un\'icona (es. taxi, caffè)</string>
+    <string name="icon_suggested">Consigliate per questo nome</string>
+    <string name="icon_from_name">Scelta dal nome</string>
+    <string name="icon_tap_to_change">Tocca per cambiarla</string>
+    <string name="icon_as_category">Come la categoria</string>
+    <string name="icons_food">Cibo e bevande</string>
+    <string name="icons_shopping">Acquisti</string>
+    <string name="icons_transport">Trasporti</string>
+    <string name="icons_home">Casa e bollette</string>
+    <string name="icons_health">Salute, cura e sport</string>
+    <string name="icons_fun">Svago e cultura</string>
+    <string name="icons_travel">Viaggi</string>
+    <string name="icons_money">Soldi, lavoro e studio</string>
+    <string name="icons_people">Persone e famiglia</string>
+    <string name="icons_tech">Tecnologia</string>
+    <string name="icons_other">Altro</string>
+    <!-- 11 Dec 2026: tocco su un paese della mappa, valuta della scheda categorie, negozio online -->
+    <string name="map_whole_country">Tutto il paese</string>
+    <string name="chart_as_paid">Come pagato</string>
+    <string name="chart_converted_note">≈ = convertito al cambio</string>
+    <string name="online_shop">Negozio online</string>
+    <string name="online_shop_hint">Sito o app, es. Amazon</string>
+    <string name="online_shop_same_empty">Come il negozio (ancora vuoto)</string>
+    <string name="online_same_as_store">Uguale al negozio</string>
+    <string name="online_group">Acquisti online</string>
+    <string name="online_same_setting">«Uguale al negozio» già attivo</string>
+    <string name="online_same_setting_hint">Quando attivi «Comprato online»</string>
+    <string name="chart_currency_label">Valuta mostrata</string>
+    <string name="chart_all_in">Tutto in %1$s</string>
+    <string name="chart_as_paid_desc">Ogni importo nella valuta in cui l\'hai pagato</string>
+    <string name="map_no_city">Senza città</string>
 </resources>

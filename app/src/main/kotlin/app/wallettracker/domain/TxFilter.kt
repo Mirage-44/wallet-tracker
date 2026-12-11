@@ -36,6 +36,8 @@ data class TxFilter(
     val links: Set<LinkFilter> = emptySet(),
     /** Cities, as [app.wallettracker.data.WalletDb.pinKey] keys, or "online". */
     val cities: Set<String> = emptySet(),
+    /** Countries (ISO codes): every entry with that country, with or without a city (a whole country on the map). */
+    val countries: Set<String> = emptySet(),
     /** Trips: only their entries. */
     val trips: Set<Long> = emptySet(),
     /** Hide the entries that belong to a trip. */
@@ -45,7 +47,7 @@ data class TxFilter(
     val count: Int
         get() = listOf(
             kinds.isNotEmpty(), accounts.isNotEmpty(), categories.isNotEmpty() || subcategories.isNotEmpty(), from != null || to != null,
-            places.isNotEmpty(), platforms.isNotEmpty(), people.isNotEmpty(), links.isNotEmpty(), cities.isNotEmpty(),
+            places.isNotEmpty(), platforms.isNotEmpty(), people.isNotEmpty(), links.isNotEmpty(), cities.isNotEmpty() || countries.isNotEmpty(),
             trips.isNotEmpty() || hideTrips,
         ).count { it }
 
@@ -85,6 +87,7 @@ data class TxFilter(
             val key = if (t.city.isNotBlank()) app.wallettracker.data.WalletDb.pinKey(t.city, t.country) else if (t.online) "online" else ""
             if (key !in cities) return false
         }
+        if (countries.isNotEmpty() && t.country !in countries) return false
         if (hideTrips && t.tripId != null) return false
         if (trips.isNotEmpty() && (t.tripId == null || t.tripId !in trips)) return false
         if (platforms.isNotEmpty() && (t.viaId == null || t.viaId !in platforms)) return false
@@ -104,6 +107,7 @@ data class TxFilter(
             val haystack = buildString {
                 append(t.note).append(' ')
                 append(t.place).append(' ')
+                append(t.shop).append(' ')
                 append(t.city).append(' ')
                 append(platformName(t.viaId)).append(' ')
                 append(categoryName(if (isFee(t) && t.kind != TxKind.TRANSFER) FEES_ID else t.categoryId)).append(' ')

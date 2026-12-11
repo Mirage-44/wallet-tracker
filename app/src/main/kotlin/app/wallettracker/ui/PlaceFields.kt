@@ -17,6 +17,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -392,6 +393,65 @@ fun StoreField(data: AppData, store: String, categoryId: Long?, subcategoryId: L
         val sub = home?.let { h -> listOfNotNull(h.city.ifBlank { null }, Geo.countryName(h.country).ifBlank { null }).joinToString(", ") }.orEmpty()
         SuggestionRow(Icons.Rounded.Storefront, "", p, sub, pick)
     }
+}
+
+/**
+ * Bought online: the online shop or website it was bought on (the user's wish, 11 Dec 2026), under the store.
+ * "Same as store" copies the store and locks the field (a shop's own website); otherwise it's typed, with the
+ * online shops used before suggested from the 3rd character.
+ */
+@Composable
+fun OnlineShopField(data: AppData, shop: String, store: String, same: Boolean, onChange: (String) -> Unit, onSame: (Boolean) -> Unit) {
+    Column {
+        if (same) {
+            OutlinedTextField(
+                value = store, onValueChange = {}, enabled = false,
+                label = { Text(stringResource(R.string.online_shop)) },
+                placeholder = { Text(stringResource(R.string.online_shop_same_empty)) },
+                leadingIcon = { Icon(Icons.Rounded.Language, null) },
+                singleLine = true, modifier = Modifier.fillMaxWidth(), shape = WShape.field,
+            )
+        } else {
+            val hits = remember(data, shop) { shopSuggestions(data, shop) }
+            SuggestField(
+                text = shop,
+                onText = onChange,
+                options = hits,
+                onPick = onChange,
+                startPicked = shop.isNotBlank(),
+                field = { mod, change ->
+                    OutlinedTextField(
+                        value = shop, onValueChange = change,
+                        label = { Text(stringResource(R.string.online_shop)) },
+                        placeholder = { Text(stringResource(R.string.online_shop_hint)) },
+                        leadingIcon = { Icon(Icons.Rounded.Language, null) },
+                        trailingIcon = { if (shop.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, stringResource(R.string.clear)) } },
+                        singleLine = true, modifier = mod, shape = WShape.field,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                    )
+                },
+            ) { p, pick -> SuggestionRow(Icons.Rounded.Language, "", p, "", pick) }
+        }
+        // A small switch line, quieter than the options around it: it's part of the online shop, not one more option.
+        Row(
+            Modifier.fillMaxWidth().clip(WShape.small).toggleable(value = same, role = Role.Switch, onValueChange = onSame).padding(start = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.online_same_as_store), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Switch(checked = same, onCheckedChange = null, modifier = Modifier.scale(0.7f))
+        }
+    }
+}
+
+/** Online shops typed before (and stores of online purchases), containing what's typed, from the 3rd character. */
+private fun shopSuggestions(data: AppData, typed: String): List<String> {
+    val q = typed.trim()
+    if (q.length < 3) return emptyList()
+    return (data.transactions.asSequence().map { it.shop } + data.transactions.asSequence().filter { it.online }.map { it.place })
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && it.contains(q, ignoreCase = true) && !it.equals(q, ignoreCase = true) }
+        .distinctBy { it.lowercase() }
+        .take(5).toList()
 }
 
 /** "🇫🇷 Lyon", "🇫🇷 Lyon · 🌐 Online", "🇮🇹 Italia · 🌐 Online", "🌐 Online" or "". */

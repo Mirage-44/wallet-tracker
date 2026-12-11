@@ -457,7 +457,7 @@ private fun LineEditorSheet(
             } else {
                 CategoryFields(
                     categories = categories, subcategories = data.subcategories, categoryId = cat, subcategoryId = sub, showErrors = false,
-                    onCreateCategory = { name, names -> vm.quickAddCategory(name, catKind, names) },
+                    onCreateCategory = { name, icon, names -> vm.quickAddCategory(name, catKind, names, icon) },
                     onCreateSubcategory = { c, name, emoji, color, names -> vm.quickAddSubcategory(c, name, emoji, color, names) },
                     data = data,
                 ) { c, s -> cat = c; sub = s }

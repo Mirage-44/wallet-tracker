@@ -247,6 +247,8 @@ data class Txn(
     val country: String = "",
     /** Bought online (a website or an app): no city. */
     val online: Boolean = false,
+    /** Bought online: the online shop or website it was bought on ("" = not given); may equal [place]. Since DB 12. */
+    val shop: String = "",
     /** The trip it belongs to. */
     val tripId: Long? = null,
     /** A bill divided into categories: each category's share ([categoryId] is the first one's). */
