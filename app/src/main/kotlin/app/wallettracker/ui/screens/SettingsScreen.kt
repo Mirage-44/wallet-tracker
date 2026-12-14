@@ -187,7 +187,6 @@ fun SettingsScreen(vm: AppViewModel, nav: SettingsNav) {
     val exportExcel = rememberExcelExport(vm) { msg -> scope.launch { snackbar.showSnackbar(msg) } }
     var language by remember { mutableStateOf(AppLanguage.current(ctx)) }
     var showLanguage by remember { mutableStateOf(false) }
-    var showPlatforms by remember { mutableStateOf(false) }
     val setLanguage = rememberLanguageSetter()
     // tag, name, explanation
     val languageLabels = listOf(
@@ -255,7 +254,6 @@ fun SettingsScreen(vm: AppViewModel, nav: SettingsNav) {
         SettingHit(stringResource(R.string.show_main_equivalent, app.wallettracker.domain.Money.symbol(appData.mainCurrency)), "$sData › $sCurrencies", "equivalente valuta pagato piccolo sotto euro real converti equivalent converted small below", Icons.Rounded.CurrencyExchange, nav.currencies),
         SettingHit(stringResource(R.string.rates_auto), "$sData › $sCurrencies", "aggiorna tassi internet bce automatic update rates ecb", Icons.Rounded.CurrencyExchange, nav.currencies),
         SettingHit(stringResource(R.string.rates_tor), "$sData › $sCurrencies", "tor orbot privacy anonimo anonymous", Icons.Rounded.CurrencyExchange, nav.currencies),
-        SettingHit(stringResource(R.string.via_manage), sData, "paypal wise satispay tramite piattaforme platforms through", Icons.Rounded.SyncAlt) { showPlatforms = true },
         SettingHit(stringResource(R.string.home_layout), stringResource(R.string.tab_home), "home pannelli ordine grandezza nascondi panels order size hide layout", Icons.Rounded.Dashboard, nav.homeLayout),
         SettingHit(stringResource(R.string.backup_export), sBackup, "salva copia file export save copy", Icons.Rounded.FileUpload, backup.export),
         SettingHit(stringResource(R.string.backup_import), sBackup, "ripristina carica file restore load import", Icons.Rounded.FileDownload, backup.import),
@@ -346,7 +344,6 @@ fun SettingsScreen(vm: AppViewModel, nav: SettingsNav) {
                 NavRow(Icons.Rounded.Handshake, stringResource(R.string.debts_title), stringResource(R.string.debts_hint), nav.debts)
                 NavRow(Icons.Rounded.Contacts, stringResource(R.string.people_title), stringResource(R.string.people_hint), nav.people)
                 NavRow(Icons.Rounded.CurrencyExchange, stringResource(R.string.currencies), stringResource(R.string.currencies_hint), nav.currencies)
-                NavRow(Icons.Rounded.SyncAlt, stringResource(R.string.via_manage), stringResource(R.string.via_manage_hint)) { showPlatforms = true }
             }
 
             // Which panels Home shows, and in what order.
@@ -484,7 +481,6 @@ fun SettingsScreen(vm: AppViewModel, nav: SettingsNav) {
         }
     }
 
-    if (showPlatforms) PlatformsDialog(vm, appData.platforms) { showPlatforms = false }
 
     if (showLanguage) {
         AlertDialog(

@@ -96,7 +96,7 @@ fun CategoryFields(
     subcategoryId: Long?,
     showErrors: Boolean,
     onCreateCategory: (suspend (name: String, icon: String, names: Map<String, String>) -> Long)? = null,
-    onCreateSubcategory: (suspend (categoryId: Long, name: String, icon: String, color: Int?, names: Map<String, String>) -> Long)? = null,
+    onCreateSubcategory: (suspend (categoryId: Long, name: String, icon: String, color: Int?, names: Map<String, String>, askPerson: Boolean) -> Long)? = null,
     /** For "most used" order (how often each category / sub-category is used). */
     data: app.wallettracker.data.AppData? = null,
     onChange: (categoryId: Long?, subcategoryId: Long?) -> Unit,
@@ -166,7 +166,7 @@ fun CompactCategoryField(
     data: app.wallettracker.data.AppData?,
     modifier: Modifier = Modifier,
     onCreateCategory: (suspend (name: String, icon: String, names: Map<String, String>) -> Long)? = null,
-    onCreateSubcategory: (suspend (categoryId: Long, name: String, icon: String, color: Int?, names: Map<String, String>) -> Long)? = null,
+    onCreateSubcategory: (suspend (categoryId: Long, name: String, icon: String, color: Int?, names: Map<String, String>, askPerson: Boolean) -> Long)? = null,
     onChange: (categoryId: Long?, subcategoryId: Long?) -> Unit,
 ) {
     val ctx = LocalContext.current
@@ -254,7 +254,7 @@ private fun CategoryMenu(
     subcategories: List<Subcategory>,
     startIn: Long?,
     onCreateCategory: (suspend (name: String, icon: String, names: Map<String, String>) -> Long)?,
-    onCreateSubcategory: (suspend (Long, String, String, Int?, Map<String, String>) -> Long)?,
+    onCreateSubcategory: (suspend (Long, String, String, Int?, Map<String, String>, Boolean) -> Long)?,
     data: app.wallettracker.data.AppData?,
     onPick: (Long, Long?) -> Unit,
     onDismiss: () -> Unit,
@@ -415,13 +415,14 @@ private fun CategoryMenu(
             initial = null,
             categoryColor = categories.find { it.id == item.categoryId }?.color ?: 0xFF9E9E9E.toInt(),
             categoryIcon = categories.find { it.id == item.categoryId }?.icon,
+            categoryAsks = categories.find { it.id == item.categoryId }?.askPerson == true,
             prefillName = item.prefill,
             taken = { n -> (subsOf[item.categoryId] ?: emptyList()).any { it.allNames().any { x -> x.searchable() == n.trim().searchable() } } },
             onDismiss = { newItem = null },
-        ) { name, icon, color, names ->
+        ) { name, icon, color, names, ask ->
             newItem = null
             scope.launch {
-                val id = onCreateSubcategory?.invoke(item.categoryId, name, icon, color, names) ?: return@launch
+                val id = onCreateSubcategory?.invoke(item.categoryId, name, icon, color, names, ask) ?: return@launch
                 onPick(item.categoryId, id)
             }
         }
@@ -533,10 +534,12 @@ fun SubcategoryDialog(
     initial: Subcategory?,
     categoryColor: Int,
     categoryIcon: String?,
+    /** The whole category already asks "who": the switch shows it on, and can't be turned off here. */
+    categoryAsks: Boolean = false,
     prefillName: String = "",
     taken: (String) -> Boolean,
     onDismiss: () -> Unit,
-    onSave: (name: String, icon: String, color: Int?, names: Map<String, String>) -> Unit,
+    onSave: (name: String, icon: String, color: Int?, names: Map<String, String>, askPerson: Boolean) -> Unit,
 ) {
     val ctx = LocalContext.current
     var name by remember { mutableStateOf(initial?.label(ctx) ?: prefillName.replaceFirstChar { it.uppercase() }) }
@@ -546,6 +549,7 @@ fun SubcategoryDialog(
     val icon = picked ?: CategoryIcons.suggest(name, 1).firstOrNull() ?: ""
     var choosing by remember { mutableStateOf(false) }
     var color by remember { mutableStateOf(initial?.color) }
+    var askPerson by remember { mutableStateOf(initial?.askPerson ?: false) }
     val exists = name.isNotBlank() && taken(name)
     val shown = Color(color ?: categoryColor)
     AlertDialog(
@@ -572,10 +576,26 @@ fun SubcategoryDialog(
                     leadingIcon = { ColorDot(Color(categoryColor), 14.dp) },
                 )
                 app.wallettracker.ui.screens.ColorPicker(color ?: -1) { color = it }
+                // "Chiedi la persona" just for this sub-category (e.g. Regali › Compleanni, not Donazioni).
+                Row(
+                    Modifier.fillMaxWidth().clip(WShape.small)
+                        .clickable(enabled = !categoryAsks) { askPerson = !askPerson }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.ask_person), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(if (categoryAsks) R.string.ask_person_whole_category else R.string.ask_person_hint),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    androidx.compose.material3.Switch(checked = categoryAsks || askPerson, onCheckedChange = { askPerson = it }, enabled = !categoryAsks)
+                }
             }
         },
         confirmButton = {
-            TextButton(enabled = name.isNotBlank() && !exists, onClick = { onSave(name.trim(), icon, color, names.names(name)) }) {
+            TextButton(enabled = name.isNotBlank() && !exists, onClick = { onSave(name.trim(), icon, color, names.names(name), askPerson) }) {
                 Text(stringResource(if (initial == null) R.string.create else R.string.save))
             }
         },

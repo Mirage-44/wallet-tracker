@@ -432,7 +432,8 @@ fun TxRow(
     val category = t.categoryId?.let { data.categoryById[it] }
     val sub = t.subcategoryId?.let { data.subcategoryById[it] }
     val note = t.note.trim()
-    val via = t.viaId?.let { data.platformById[it]?.name }
+    // The online shop when it isn't the store itself (it replaced "Pagato tramite": "Carta · iFood").
+    val via = t.shop.trim().takeIf { t.online && it.isNotEmpty() && !it.equals(t.place.trim(), ignoreCase = true) }
     val accounts = when {
         t.kind == TxKind.TRANSFER -> "${data.accountById[t.accountId]?.name ?: "?"} → ${data.accountById[t.toAccountId]?.name ?: "?"}"
         t.isSplit -> t.splits.joinToString(" + ") { data.accountById[it.accountId]?.name ?: "?" }

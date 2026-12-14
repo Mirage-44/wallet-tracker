@@ -492,9 +492,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    suspend fun quickAddSubcategory(categoryId: Long, name: String, icon: String = "", color: Int? = null, names: Map<String, String> = emptyMap()): Long =
+    suspend fun quickAddSubcategory(categoryId: Long, name: String, icon: String = "", color: Int? = null, names: Map<String, String> = emptyMap(), askPerson: Boolean = false): Long =
         repo.addSubcategory(
-            Subcategory(categoryId = categoryId, name = name.trim(), sort = data.value.subsOf(categoryId).size, icon = icon, color = color, names = names)
+            Subcategory(categoryId = categoryId, name = name.trim(), sort = data.value.subsOf(categoryId).size, icon = icon, color = color, names = names, askPerson = askPerson)
         )
     fun subcategoryUses(id: Long): Int = repo.subcategoryUses(id)
     fun deleteSubcategory(id: Long, toCategoryId: Long? = null, toSubcategoryId: Long? = null) = repo.deleteSubcategory(id, toCategoryId, toSubcategoryId)

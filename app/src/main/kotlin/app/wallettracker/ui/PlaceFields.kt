@@ -397,17 +397,19 @@ fun StoreField(data: AppData, store: String, categoryId: Long?, subcategoryId: L
 
 /**
  * Bought online: the online shop or website it was bought on (the user's wish, 11 Dec 2026), under the store.
- * "Same as store" copies the store and locks the field (a shop's own website); otherwise it's typed, with the
- * online shops used before suggested from the 3rd character.
+ * The switch under it copies the store typed on the page (the shop's own website or app) and locks the box; it
+ * names that store ("Usa «Libreria Lume»": the user's pick), never the word "negozio" under "Negozio online", which
+ * the user found confusing (14 Dec 2026). With no store typed there's nothing to copy, so the switch isn't shown.
+ * Otherwise the online shop is typed, with the ones used before suggested from the 3rd character.
  */
 @Composable
 fun OnlineShopField(data: AppData, shop: String, store: String, same: Boolean, onChange: (String) -> Unit, onSame: (Boolean) -> Unit) {
+    val canCopy = store.isNotBlank()
     Column {
-        if (same) {
+        if (same && canCopy) {
             OutlinedTextField(
                 value = store, onValueChange = {}, enabled = false,
                 label = { Text(stringResource(R.string.online_shop)) },
-                placeholder = { Text(stringResource(R.string.online_shop_same_empty)) },
                 leadingIcon = { Icon(Icons.Rounded.Language, null) },
                 singleLine = true, modifier = Modifier.fillMaxWidth(), shape = WShape.field,
             )
@@ -433,16 +435,19 @@ fun OnlineShopField(data: AppData, shop: String, store: String, same: Boolean, o
             ) { p, pick -> SuggestionRow(Icons.Rounded.Language, "", p, "", pick) }
         }
         // A small switch line, quieter than the options around it: it's part of the online shop, not one more option.
-        Row(
+        if (canCopy) Row(
             Modifier.fillMaxWidth().clip(WShape.small).toggleable(value = same, role = Role.Switch, onValueChange = onSame).padding(start = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.online_same_as_store), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                stringResource(R.string.online_same_as_store, store.trim()),
+                Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
             Switch(checked = same, onCheckedChange = null, modifier = Modifier.scale(0.7f))
         }
     }
 }
-
 /** Online shops typed before (and stores of online purchases), containing what's typed, from the 3rd character. */
 private fun shopSuggestions(data: AppData, typed: String): List<String> {
     val q = typed.trim()

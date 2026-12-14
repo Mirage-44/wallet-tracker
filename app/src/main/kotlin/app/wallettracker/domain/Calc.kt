@@ -208,7 +208,7 @@ object Calc {
     /**
      * Spending in one country: [total] counts every entry with that country, with or without a city (an online
      * purchase from a shop in that country counts too: the user's bug report, 11 Dec 2026). [cities]: its cities,
-     * biggest first; [noCity]: the part with no city (key "online" when all of it was bought online, else "").
+     * biggest first; [noCity]: the part with no specific city (key "nocity"), e.g. bought online from a shop there.
      */
     data class CountrySpend(val total: CitySpend, val cities: List<CitySpend>, val noCity: CitySpend?)
 
@@ -216,7 +216,7 @@ object Calc {
     fun spendingInCountry(data: AppData, txns: List<Txn>, country: String): CountrySpend? {
         if (country.isBlank()) return null
         var amount = 0L; var n = 0; val cur = LinkedHashMap<String, Long>()
-        var noAmount = 0L; var noN = 0; val noCur = LinkedHashMap<String, Long>(); var allOnline = true
+        var noAmount = 0L; var noN = 0; val noCur = LinkedHashMap<String, Long>()
         for (t in txns) {
             if (t.country != country) continue
             val v = spendingMain(data, t)
@@ -226,13 +226,65 @@ object Calc {
             amount += v; n++; cur[c] = (cur[c] ?: 0L) + paid
             if (t.city.isBlank()) {
                 noAmount += v; noN++; noCur[c] = (noCur[c] ?: 0L) + paid
-                if (!t.online) allOnline = false
             }
         }
         if (n == 0) return null
         val cities = spendingByCity(data, txns).filter { it.key != "online" && it.country == country }
-        val noCity = if (noN == 0) null else CitySpend(if (allOnline) "online" else "", "", country, noAmount, noN, noCur)
+        val noCity = if (noN == 0) null else CitySpend("nocity", "", country, noAmount, noN, noCur)
         return CountrySpend(CitySpend("country:$country", "", country, amount, n, cur), cities, noCity)
+    }
+
+    /**
+     * Bought online with no country and no city: things that could be bought from anywhere in the world (a
+     * subscription, an app), key "anywhere"; null if none. A purchase with a country counts in that country instead
+     * (the user, 11 Dec 2026: "if I put a country in a purchase, it means that that purchase should be in that country").
+     */
+    fun spendingAnywhere(data: AppData, txns: List<Txn>): CitySpend? {
+        var amount = 0L; var n = 0; val cur = LinkedHashMap<String, Long>()
+        for (t in txns) {
+            if (!t.online || t.city.isNotBlank() || t.country.isNotBlank()) continue
+            val v = spendingMain(data, t)
+            if (v <= 0) continue
+            amount += v; n++
+            val c = data.currencyOf(t)
+            cur[c] = (cur[c] ?: 0L) + spending(t)
+        }
+        return if (n == 0) null else CitySpend("anywhere", "", "", amount, n, cur)
+    }
+
+    /**
+     * Money with one person: [sent] (expenses) and [received] (income), in the main currency, and as paid
+     * ([sentPaid], [receivedPaid]: currency → amount). [entries]: how many entries.
+     */
+    data class PersonMoney(
+        val personId: Long, val sent: Long, val received: Long, val entries: Int,
+        val sentPaid: Map<String, Long>, val receivedPaid: Map<String, Long>,
+    )
+
+    /**
+     * How much went to / came from each person in [txns] (the user's wish, 14 Dec 2026), biggest first: entries with
+     * that person ("Inviato a / Ricevuto da"), and entries that repay a credit or debt with them. Transfers don't count.
+     */
+    fun moneyByPerson(data: AppData, txns: List<Txn>): List<PersonMoney> {
+        class Acc { var sent = 0L; var received = 0L; var n = 0; val sentPaid = LinkedHashMap<String, Long>(); val receivedPaid = LinkedHashMap<String, Long>() }
+        val debtPerson = data.debts.associate { it.id to it.personId }
+        val m = LinkedHashMap<Long, Acc>()
+        for (t in txns) {
+            if (t.kind == TxKind.TRANSFER) continue
+            val person = t.personId ?: t.debtId?.let { debtPerson[it] } ?: continue
+            if (data.personById[person] == null) continue
+            val cur = data.currencyOf(t)
+            val a = m.getOrPut(person) { Acc() }
+            a.n++
+            if (t.kind == TxKind.EXPENSE) {
+                val v = spending(t)
+                a.sent += spendingMain(data, t); a.sentPaid[cur] = (a.sentPaid[cur] ?: 0L) + v
+            } else {
+                a.received += data.fx.toMain(t.amount, cur); a.receivedPaid[cur] = (a.receivedPaid[cur] ?: 0L) + t.amount
+            }
+        }
+        return m.map { (id, a) -> PersonMoney(id, a.sent, a.received, a.n, a.sentPaid, a.receivedPaid) }
+            .sortedByDescending { it.sent + it.received }
     }
 
     /** Income and spending (main currency) for each given month. */

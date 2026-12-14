@@ -35,6 +35,7 @@ object Defaults {
         Cat("refunds", INCOME, "undo", 0xFF039BE5),
         Cat("investments", INCOME, "trending", 0xFF5E35B1),
         Cat("gifts_in", INCOME, "gift", 0xFFF06292),
+        Cat("received", INCOME, "received", 0xFF5C6BC0),
         Cat("other_income", INCOME, "money", 0xFF9E9E9E),
     )
 
@@ -71,7 +72,16 @@ object Defaults {
         "sent" to listOf(Sub("Famiglia", "👨‍👩‍👧", "family", "Family"), Sub("Amici", "🤝", "group", "Friends")),
         "side_work" to listOf(Sub("Freelance", "💻", "laptop", "Freelance"), Sub("Lavoretti", "🛠️", "handyman", "Side jobs")),
         "gifts_in" to listOf(Sub("Mance", "💶", "coins", "Tips")),
+        "received" to listOf(Sub("Famiglia", "👨‍👩‍👧", "family", "Family"), Sub("Amici", "🤝", "group", "Friends")),
     )
+    /**
+     * Where entries ask "who" from the start (the user, 14 Dec 2026: "where it makes sense"): money sent to and
+     * received from others, gifts received; for gifts only birthday presents (not parties or donations).
+     * Anyone can switch it on for any category or sub-category, their own included.
+     */
+    val askPersonCategories = setOf("sent", "gifts_in", "received")
+    val askPersonSubcategories = mapOf("gifts" to setOf("Compleanni"))
+
     /** Colours offered for accounts and categories. */
     val palette: List<Long> = listOf(
         0xFF3D8BFD, 0xFF00ACC1, 0xFF26A69A, 0xFF43A047, 0xFF8BC34A, 0xFFA6F52E,

@@ -137,7 +137,7 @@ class OnlineShopAndIconsTest {
         assertEquals(14_500L, fr.total.amount)
         assertEquals(3, fr.total.entries)
         assertEquals(listOf("Paris", "Lyon"), fr.cities.map { it.city })
-        assertEquals("online", fr.noCity?.key)
+        assertEquals("nocity", fr.noCity?.key)
         assertEquals(2_000L, fr.noCity?.amount)
         // The rows under the country add up to its total.
         assertEquals(fr.total.amount, fr.cities.sumOf { it.amount } + (fr.noCity?.amount ?: 0L))
@@ -148,7 +148,14 @@ class OnlineShopAndIconsTest {
         // Opening the country shows all three; its "Online" row only the one with no city.
         val names = { _: Long? -> "" }
         assertEquals(listOf(1L, 2L, 3L), txns.filter { TxFilter(countries = setOf("FR")).matches(it, names, names) }.map { it.id })
-        assertEquals(listOf(3L), txns.filter { TxFilter(countries = setOf("FR"), cities = setOf("online")).matches(it, names, names) }.map { it.id })
+        assertEquals(listOf(3L), txns.filter { TxFilter(countries = setOf("FR"), cities = setOf("online", "")).matches(it, names, names) }.map { it.id })
+
+        // "Ovunque" (anywhere): only what was bought online with no country; the French online purchase is not in it.
+        val anywhere = Calc.spendingAnywhere(data, txns)!!
+        assertEquals(1_000L, anywhere.amount)
+        assertEquals(1, anywhere.entries)
+        assertEquals(listOf(4L), txns.filter { TxFilter(countries = setOf(""), cities = setOf("online")).matches(it, names, names) }.map { it.id })
+        assertEquals(null, Calc.spendingAnywhere(data, txns.filter { it.id != 4L }))
     }
 
     @Test

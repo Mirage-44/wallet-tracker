@@ -112,7 +112,6 @@ val guideSections = listOf(
         GuideTopic("accounts", Icons.Rounded.AccountBalanceWallet, R.string.guide_accounts_title, R.string.guide_accounts_body, GuideAction.ACCOUNTS),
         GuideTopic("currencies", Icons.Rounded.CurrencyExchange, R.string.guide_currencies_title, R.string.guide_currencies_body, GuideAction.CURRENCIES),
         GuideTopic("split_accounts", Icons.AutoMirrored.Rounded.CallSplit, R.string.guide_split_accounts_title, R.string.guide_split_accounts_body, GuideAction.NEW_ENTRY),
-        GuideTopic("platforms", Icons.Rounded.SyncAlt, R.string.guide_platforms_title, R.string.guide_platforms_body, GuideAction.NEW_ENTRY),
         GuideTopic("fees", Icons.Rounded.Percent, R.string.guide_fees_title, R.string.guide_fees_body, GuideAction.NEW_ENTRY),
     )),
     GuideSection(R.string.guide_sec_categories, listOf(

@@ -63,10 +63,14 @@ class MigrationTest {
         assertEquals(before.accounts.sortedBy { it.id }, after.accounts.sortedBy { it.id }.map { it.copy(balanceDate = 0) })
         assertTrue(after.accounts.all { it.balanceDate == java.time.LocalDate.now().toEpochDay() })
         val tipsId = before.categories.find { it.key == "tips" }?.id
+        // Version 13: the built-ins that ask "who" have it on, and "Ricevuti da altri" exists (added when missing).
+        val beforeIds = before.categories.map { it.id }.toSet()
         assertEquals(
-            before.categories.sortedBy { it.id }.map { if (it.id == tipsId && before.transactions.none { t -> t.categoryId == it.id }) it.copy(archived = true) else it },
-            after.categories.sortedBy { it.id },
+            before.categories.sortedBy { it.id }.map { if (it.id == tipsId && before.transactions.none { t -> t.categoryId == it.id }) it.copy(archived = true) else it }
+                .map { if (it.key in Defaults.askPersonCategories) it.copy(askPerson = true) else it },
+            after.categories.filter { it.id in beforeIds }.sortedBy { it.id },
         )
+        assertTrue(after.categories.any { it.key == "received" && it.askPerson })
         assertEquals(before.transactions.sortedBy { it.id }, after.transactions.sortedBy { it.id })
         assertEquals(before.rates, after.rates)
         assertEquals(before.recurring.sortedBy { it.id }, after.recurring.sortedBy { it.id })
@@ -126,7 +130,7 @@ class MigrationTest {
         assertEquals(before.transactions.sortedBy { it.id }, after.transactions.sortedBy { it.id })
         assertEquals(
             listOf(Triple("Uber", "🚕", "taxi"), Triple("Treno", "🚆", "train"), Triple("Mio taxi", "", "")),
-            after.subcategories.sortedBy { it.sort }.map { Triple(it.name, it.emoji, it.icon) },
+            after.subcategories.filter { s -> after.categories.firstOrNull { it.id == s.categoryId }?.key == "transport" }.sortedBy { it.sort }.map { Triple(it.name, it.emoji, it.icon) },
         )
     }
 

@@ -153,12 +153,12 @@ class NewFeaturesTest {
     }
 
     @Test
-    fun platformFoundInBankDescription() {
-        val ps = listOf(app.wallettracker.data.Platform(1, "PayPal"), app.wallettracker.data.Platform(2, "Wise"))
-        assertEquals(1L, app.wallettracker.domain.ImportPlanner.platformIn("PAYPAL *UBER BR Luxembourg", ps))
-        assertEquals(2L, app.wallettracker.domain.ImportPlanner.platformIn("Wise Europe SA", ps))
-        assertNull(app.wallettracker.domain.ImportPlanner.platformIn("WISER SRL", ps)) // whole words only
-        assertNull(app.wallettracker.domain.ImportPlanner.platformIn("LIDL CENTRO", ps))
+    fun onlineShopFoundInBankDescription() {
+        val shops = listOf("PayPal", "Wise")
+        assertEquals("PayPal", app.wallettracker.domain.ImportPlanner.shopIn("PAYPAL *UBER BR Luxembourg", shops))
+        assertEquals("Wise", app.wallettracker.domain.ImportPlanner.shopIn("Wise Europe SA", shops))
+        assertNull(app.wallettracker.domain.ImportPlanner.shopIn("WISER SRL", shops)) // whole words only
+        assertNull(app.wallettracker.domain.ImportPlanner.shopIn("LIDL CENTRO", shops))
     }
 
     @Test
@@ -173,7 +173,8 @@ class NewFeaturesTest {
         assertEquals(sub, back.subcategories.single())
         assertEquals(cat, back.categories.single())
         assertEquals(d.platforms, back.platforms)
-        assertEquals(d.transactions.toSet(), back.transactions.toSet())
+        // "Pagato tramite" was merged into the online shop (DB 13): the purchase comes back bought online at PayPal.
+        assertEquals(setOf(fee, buy.copy(viaId = null, online = true, shop = "PayPal")), back.transactions.toSet())
     }
 
     // ---------------------------------------------------------------- credits and debts

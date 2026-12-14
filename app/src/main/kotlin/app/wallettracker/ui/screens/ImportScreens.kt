@@ -458,7 +458,7 @@ private fun LineEditorSheet(
                 CategoryFields(
                     categories = categories, subcategories = data.subcategories, categoryId = cat, subcategoryId = sub, showErrors = false,
                     onCreateCategory = { name, icon, names -> vm.quickAddCategory(name, catKind, names, icon) },
-                    onCreateSubcategory = { c, name, emoji, color, names -> vm.quickAddSubcategory(c, name, emoji, color, names) },
+                    onCreateSubcategory = { c, name, emoji, color, names, ask -> vm.quickAddSubcategory(c, name, emoji, color, names, ask) },
                     data = data,
                 ) { c, s -> cat = c; sub = s }
             }
@@ -528,7 +528,7 @@ fun InboxScreen(vm: AppViewModel, onBack: () -> Unit) {
                 kind = kind, categoryId = cat, subcategoryId = sub, counterAccountId = counter, fee = item.fee, note = note,
                 suggestion = Suggestion.NONE, duplicateOf = null, history = false,
             )
-            scope.launch { vm.resolveInboxLine(item, ImportPlanner.toTxn(line, accountId, data.platforms)) }
+            scope.launch { vm.resolveInboxLine(item, ImportPlanner.toTxn(line, accountId, data.knownShops)) }
             handling = null
         }
     }

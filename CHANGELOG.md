@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.6.0
+
+- **Who the money went to or came from**: on money sent to others, gifts and money received, a "Sent to" / "Received from" field opens right under the category, where you pick someone from your contacts in the app (or add a new one). It's never required.
+- **"Ask who" on any category**: it's on from the start for "Sent to others", birthday gifts, gifts received and the new income category **"Received from others"** (Family, Friends). Every category page has an "Ask who" switch, and every sub-category window too, your own categories included.
+- **People in Charts**: a "People" card shows how much you sent to and received from each person in the chosen period; tap one to see their entries. The People page shows each person's totals too. Repayments of credits and debts with that person count as well.
+- **"Paid through" is now part of the online shop**: the separate "Paid through" option (PayPal, iFood…) is gone, because the online shop already says where you bought. Entries that had one become "Bought online" with that name as the online shop; their store and city stay. Bank imports that recognise an online shop you've used fill it in, and the entries list can be filtered by online shop.
+- **Online shop switch**: under the online shop, "Use «…»" shows the store you typed (e.g. Use «Libreria Lume») and copies it. It only appears when a store is typed.
+- **Map: "Anywhere" instead of "Online"**: the map card's last row now shows only what you bought online with no country (a subscription, an app), as "Anywhere". A purchase where you picked a country counts in that country.
+- **Map: tap a country to see how it splits**: under the country's total, each city with its amount, then "No specific city" for purchases in that country without a city (e.g. bought online from a shop there). The lines add up to the total, and each one opens its entries.
+- The app's database gets one small addition (who, and which categories ask for it); your data is kept. Backups stay compatible both ways with 2.5.0 (older versions simply ignore the new parts).
+
 ## 2.5.0
 
 - **New sub-categories on the fly**: the "+" in the category menu now asks whether you want a new category or a new sub-category. For a sub-category you pick which category it goes in, type its name, and it's selected in the entry you're writing.

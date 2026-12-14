@@ -46,6 +46,7 @@ private val categoryNameRes = mapOf(
     "refunds" to R.string.cat_refunds,
     "investments" to R.string.cat_investments,
     "gifts_in" to R.string.cat_gifts_in,
+    "received" to R.string.cat_received,
     "other_income" to R.string.cat_other_income,
 )
 

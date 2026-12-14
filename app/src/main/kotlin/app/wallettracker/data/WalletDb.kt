@@ -30,6 +30,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         HoldingsDb.upgradeToV10(db)
         HoldingsDb.upgradeToV11(db)
         upgradeToV12(db)
+        upgradeToV13(db) // a new install gets "Ricevuti da altri" and the ask-person defaults with the default categories
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -47,6 +48,11 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         if (oldVersion < 10) HoldingsDb.upgradeToV10(db)
         if (oldVersion < 11) HoldingsDb.upgradeToV11(db)
         if (oldVersion < 12) upgradeToV12(db)
+        if (oldVersion < 13) {
+            upgradeToV13(db)
+            // An existing app gets the new built-in "Ricevuti da altri" (where entries ask "who": at the end).
+            addReceivedCategory(db)
+        }
         // A version-3 database already has the sub-categories: just give the built-in ones their emoji.
         if (oldVersion == 3) fillDefaultEmojis(db)
         // Versions 3–5 already have them: give the built-in ones their icon (category style).
@@ -60,6 +66,8 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
                     "AND id NOT IN (SELECT category_id FROM recurring WHERE category_id IS NOT NULL)"
             )
         }
+        // Last, after any sub-categories were added above: where entries ask "who" from the start (v13).
+        if (oldVersion < 13) applyAskPersonDefaults(db)
     }
 
     // ---------- sub-categories ----------
@@ -129,6 +137,47 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
                 amount INTEGER NOT NULL, currency TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', due_date INTEGER,
                 origin_txn_id INTEGER, created_at INTEGER NOT NULL DEFAULT 0, closed INTEGER NOT NULL DEFAULT 0)"""
         )
+    }
+
+    /**
+     * v13 (14 Dec 2026): the person an entry's money went to or came from, and which categories / sub-categories ask
+     * for it. "Pagato tramite" is merged into the online shop (the user's choice): every entry with a payment platform
+     * becomes "bought online", with the platform as its online shop when it had none (iFood → online shop iFood).
+     */
+    internal fun upgradeToV13(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE transactions ADD COLUMN person_id INTEGER")
+        db.execSQL("ALTER TABLE categories ADD COLUMN ask_person INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE subcategories ADD COLUMN ask_person INTEGER NOT NULL DEFAULT 0")
+        db.execSQL(
+            "UPDATE transactions SET shop = (SELECT name FROM platforms p WHERE p.id = transactions.via_id) " +
+                "WHERE via_id IS NOT NULL AND shop = '' AND EXISTS (SELECT 1 FROM platforms p WHERE p.id = transactions.via_id)"
+        )
+        db.execSQL("UPDATE transactions SET online = 1, via_id = NULL WHERE via_id IS NOT NULL")
+    }
+
+    /** The built-in income category "Ricevuti da altri" (Famiglia, Amici), the mirror of "Inviati ad altri", if missing. */
+    internal fun addReceivedCategory(db: SQLiteDatabase) {
+        val exists = db.rawQuery("SELECT COUNT(*) FROM categories WHERE key = 'received'", null).use { c -> c.moveToFirst() && c.getLong(0) > 0 }
+        if (exists) return
+        val sort = db.rawQuery("SELECT COALESCE(MAX(sort), -1) + 1 FROM categories", null).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+        val def = Defaults.categories.first { it.key == "received" }
+        val id = db.insertOrThrow("categories", null, categoryValues(Category(kind = def.kind, key = def.key, icon = def.icon, color = def.color.toInt(), sort = sort)))
+        Defaults.subcategories["received"].orEmpty().forEachIndexed { i, s ->
+            db.insertOrThrow("subcategories", null, subcategoryValues(Subcategory(categoryId = id, name = s.name, sort = i, emoji = s.emoji, icon = s.icon, names = s.names)))
+        }
+    }
+
+    /** Where entries ask "who" from the start ([Defaults.askPersonCategories] and [Defaults.askPersonSubcategories]). */
+    fun applyAskPersonDefaults(db: SQLiteDatabase) {
+        Defaults.askPersonCategories.forEach { key -> db.execSQL("UPDATE categories SET ask_person = 1 WHERE key = ?", arrayOf(key)) }
+        Defaults.askPersonSubcategories.forEach { (key, names) ->
+            names.forEach { n ->
+                db.execSQL(
+                    "UPDATE subcategories SET ask_person = 1 WHERE name = ? COLLATE NOCASE AND category_id IN (SELECT id FROM categories WHERE key = ?)",
+                    arrayOf(n, key),
+                )
+            }
+        }
     }
 
     /** v12 (11 Dec 2026): the online shop or website an entry was bought on (next to the store in `place`). */
@@ -207,6 +256,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
     /** Deletes a person and their debts (entries that repaid them stay, just unlinked). */
     fun deletePerson(id: Long) = inTransaction { db ->
         db.execSQL("UPDATE transactions SET debt_id = NULL WHERE debt_id IN (SELECT id FROM debts WHERE person_id = ?)", arrayOf<Any>(id))
+        db.execSQL("UPDATE transactions SET person_id = NULL WHERE person_id = ?", arrayOf<Any>(id))
         db.delete("debts", "person_id=?", arrayOf(id.toString()))
         db.delete("people", "id=?", arrayOf(id.toString()))
     }
@@ -485,21 +535,21 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
             }
         }
         val categories = db.rawQuery(
-            "SELECT id,kind,key,name,icon,color,sort,archived,names FROM categories ORDER BY sort,id", null
+            "SELECT id,kind,key,name,icon,color,sort,archived,names,ask_person FROM categories ORDER BY sort,id", null
         ).use { c ->
             buildList {
                 while (c.moveToNext()) add(
                     Category(
                         c.getLong(0), CategoryKind.valueOf(c.getString(1)), c.stringOrNull(2), c.getString(3),
-                        c.getString(4), c.getInt(5), c.getInt(6), c.getInt(7) != 0, namesOf(c.getString(8)),
+                        c.getString(4), c.getInt(5), c.getInt(6), c.getInt(7) != 0, namesOf(c.getString(8)), c.getInt(9) != 0,
                     )
                 )
             }
         }
-        val subcategories = db.rawQuery("SELECT id,category_id,name,sort,emoji,color,icon,names FROM subcategories ORDER BY sort,id", null).use { c ->
+        val subcategories = db.rawQuery("SELECT id,category_id,name,sort,emoji,color,icon,names,ask_person FROM subcategories ORDER BY sort,id", null).use { c ->
             buildList {
                 while (c.moveToNext()) add(
-                    Subcategory(c.getLong(0), c.getLong(1), c.getString(2), c.getInt(3), c.getString(4), if (c.isNull(5)) null else c.getInt(5), c.getString(6), namesOf(c.getString(7)))
+                    Subcategory(c.getLong(0), c.getLong(1), c.getString(2), c.getInt(3), c.getString(4), if (c.isNull(5)) null else c.getInt(5), c.getString(6), namesOf(c.getString(7)), c.getInt(8) != 0)
                 )
             }
         }
@@ -541,7 +591,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         }
         val txns = db.rawQuery(
             "SELECT id,kind,date,amount,category_id,account_id,to_account_id,amount_in,fee,note,created_at,recurring_id,subcategory_id,import_ref,place,linked_to,link_kind,via_id,debt_id," +
-                "city,country,online,trip_id,shop FROM transactions ORDER BY date DESC, created_at DESC, id DESC", null
+                "city,country,online,trip_id,shop,person_id FROM transactions ORDER BY date DESC, created_at DESC, id DESC", null
         ).use { c ->
             buildList {
                 while (c.moveToNext()) {
@@ -554,7 +604,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
                             splits = splits[id] ?: emptyList(), recurringId = c.longOrNull(11), subcategoryId = c.longOrNull(12),
                             importRef = c.stringOrNull(13), place = c.getString(14), linkedTo = c.longOrNull(15), debtId = c.longOrNull(18),
                             link = c.stringOrNull(16)?.let { k -> runCatching { LinkKind.valueOf(k) }.getOrNull() }, viaId = c.longOrNull(17),
-                            city = c.getString(19), country = c.getString(20), online = c.getInt(21) != 0, tripId = c.longOrNull(22), shop = c.getString(23),
+                            city = c.getString(19), country = c.getString(20), online = c.getInt(21) != 0, tripId = c.longOrNull(22), shop = c.getString(23), personId = c.longOrNull(24),
                             parts = catParts[id] ?: emptyList(),
                         )
                     )
@@ -791,6 +841,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         put("kind", c.kind.name); put("key", c.key); put("name", c.name); put("icon", c.icon)
         put("color", c.color); put("sort", c.sort); put("archived", if (c.archived) 1 else 0)
         put("names", namesJson(c.names))
+        put("ask_person", if (c.askPerson) 1 else 0)
     }
 
     private fun txnValues(t: Txn) = ContentValues().apply {
@@ -806,6 +857,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         // Online is how it was bought: the city and country stay (a phone plan's country, a cinema's city).
         put("city", t.city.trim()); put("country", t.country); put("online", if (t.online) 1 else 0)
         put("shop", t.shop.trim())
+        put("person_id", t.personId)
         put("trip_id", t.tripId)
     }
 
@@ -817,6 +869,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         put("category_id", s.categoryId); put("name", s.name); put("sort", s.sort)
         put("emoji", s.emoji); put("color", s.color); put("icon", s.icon)
         put("names", namesJson(s.names))
+        put("ask_person", if (s.askPerson) 1 else 0)
     }
 
     private fun splitValues(txId: Long, s: SplitPart) = ContentValues().apply {
@@ -845,7 +898,7 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
     private fun Cursor.stringOrNull(i: Int): String? = if (isNull(i)) null else getString(i)
 
     companion object {
-        const val DB_VERSION = 12
+        const val DB_VERSION = 13
 
         /** Key of a city on the map: its name without accents or case, and its country. */
         fun pinKey(city: String, country: String): String = Geo.norm(city) + "|" + country

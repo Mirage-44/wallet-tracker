@@ -2,6 +2,8 @@
 
 package app.wallettracker.ui.screens
 
+import androidx.compose.material.icons.rounded.Language
+
 import app.wallettracker.ui.label
 import app.wallettracker.ui.allNames
 import app.wallettracker.ui.theme.WShape
@@ -408,8 +410,10 @@ private fun ActiveFilterChips(data: AppData, filter: TxFilter, onChange: (TxFilt
         filter.places.forEach { p -> RemovableChip(p) { onChange(filter.copy(places = filter.places - p)) } }
         val onlineLabel = stringResource(R.string.place_online)
         val noCityLabel = stringResource(R.string.map_no_city)
+        val anywhereLabel = stringResource(R.string.country_anywhere)
         filter.countries.forEach { cc ->
-            RemovableChip(app.wallettracker.data.Geo.flag(cc) + " " + app.wallettracker.data.Geo.countryName(cc)) { onChange(filter.copy(countries = filter.countries - cc)) }
+            val label = if (cc.isEmpty()) anywhereLabel else app.wallettracker.data.Geo.flag(cc) + " " + app.wallettracker.data.Geo.countryName(cc)
+            RemovableChip(label) { onChange(filter.copy(countries = filter.countries - cc)) }
         }
         filter.cities.forEach { k ->
             val label = if (k == "online") onlineLabel else if (k.isEmpty()) noCityLabel else data.transactions.firstOrNull { it.city.isNotBlank() && app.wallettracker.data.WalletDb.pinKey(it.city, it.country) == k }
@@ -418,8 +422,8 @@ private fun ActiveFilterChips(data: AppData, filter: TxFilter, onChange: (TxFilt
         }
         filter.trips.forEach { id -> RemovableChip("✈ " + (data.tripById[id]?.name ?: "?")) { onChange(filter.copy(trips = filter.trips - id)) } }
         if (filter.hideTrips) RemovableChip(stringResource(R.string.filter_hide_trips)) { onChange(filter.copy(hideTrips = false)) }
-        filter.platforms.forEach { id ->
-            RemovableChip(stringResource(R.string.via) + ": " + (data.platformById[id]?.name ?: "?")) { onChange(filter.copy(platforms = filter.platforms - id)) }
+        filter.shops.forEach { s ->
+            RemovableChip("🌐 $s") { onChange(filter.copy(shops = filter.shops - s)) }
         }
         filter.people.forEach { id -> RemovableChip(data.personById[id]?.name ?: "?") { onChange(filter.copy(people = filter.people - id)) } }
         filter.links.forEach { l -> RemovableChip(stringResource(linkFilterLabel(l))) { onChange(filter.copy(links = filter.links - l)) } }
@@ -570,8 +574,10 @@ internal fun FilterContent(data: AppData, filter: TxFilter, onChange: (TxFilter)
             // ---- cities (and "online"), most used first
             val onlineLabel = stringResource(R.string.place_online)
         val noCityLabel = stringResource(R.string.map_no_city)
+        val anywhereLabel = stringResource(R.string.country_anywhere)
         filter.countries.forEach { cc ->
-            RemovableChip(app.wallettracker.data.Geo.flag(cc) + " " + app.wallettracker.data.Geo.countryName(cc)) { onChange(filter.copy(countries = filter.countries - cc)) }
+            val label = if (cc.isEmpty()) anywhereLabel else app.wallettracker.data.Geo.flag(cc) + " " + app.wallettracker.data.Geo.countryName(cc)
+            RemovableChip(label) { onChange(filter.copy(countries = filter.countries - cc)) }
         }
             val cities = remember(data) { Calc.spendingByCity(data, data.transactions).map { it.key to (if (it.key == "online") onlineLabel else app.wallettracker.data.Geo.flag(it.country) + " " + it.city) } }
             if (cities.isNotEmpty() || filter.cities.isNotEmpty()) {
@@ -606,13 +612,19 @@ internal fun FilterContent(data: AppData, filter: TxFilter, onChange: (TxFilter)
                     }
                 }
             }
-            if (data.platforms.isNotEmpty()) {
+            // ---- online shops ("Pagato tramite" was merged into them), most used first
+            val shops = remember(data) {
+                data.transactions.asSequence().filter { it.online && it.shop.isNotBlank() }.map { it.shop.trim() }
+                    .groupBy { it.lowercase() }.values.sortedByDescending { it.size }.map { it.first() }
+            }
+            if (shops.isNotEmpty() || filter.shops.isNotEmpty()) {
                 DropdownField(
-                    stringResource(R.string.via), summaryOf(data.platforms.filter { it.id in filter.platforms }.map { it.name }),
-                    filter.platforms.isNotEmpty(), Icons.Rounded.SyncAlt,
+                    stringResource(R.string.online_shop), summaryOf(filter.shops.toList()),
+                    filter.shops.isNotEmpty(), Icons.Rounded.Language,
                 ) {
-                    data.platforms.forEach { p ->
-                        CheckItem(p.name, p.id in filter.platforms) { onChange(filter.copy(platforms = filter.platforms.toggle(p.id))) }
+                    shops.forEach { s ->
+                        val on = filter.shops.any { it.equals(s, ignoreCase = true) }
+                        CheckItem(s, on) { onChange(filter.copy(shops = if (on) filter.shops.filterNot { it.equals(s, ignoreCase = true) }.toSet() else filter.shops + s)) }
                     }
                 }
             }

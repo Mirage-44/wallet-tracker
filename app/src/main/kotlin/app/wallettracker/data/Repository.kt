@@ -135,7 +135,7 @@ class Repository(private val context: Context, private val db: WalletDb) {
                                 db.insertInboxIn(tx, inboxOf(plan.accountId, l).copy(resolved = true)); skipped++
                             }
                             else -> {
-                                val t = app.wallettracker.domain.ImportPlanner.toTxn(l, plan.accountId, d.platforms)
+                                val t = app.wallettracker.domain.ImportPlanner.toTxn(l, plan.accountId, d.knownShops)
                                 db.upsertTxnIn(tx, t)
                                 saved += t
                                 imported++
@@ -456,6 +456,6 @@ class Repository(private val context: Context, private val db: WalletDb) {
         Defaults.categories.forEachIndexed { i, c ->
             db.upsertCategory(Category(kind = c.kind, key = c.key, icon = c.icon, color = c.color.toInt(), sort = i))
         }
-        db.inTransaction { db.seedSubcategories(it) }
+        db.inTransaction { db.seedSubcategories(it); db.applyAskPersonDefaults(it) }
     }
 }

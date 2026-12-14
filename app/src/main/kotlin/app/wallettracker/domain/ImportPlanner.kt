@@ -135,7 +135,7 @@ object ImportPlanner {
         }
 
     /** Builds the entry to save for a line imported into [accountId]. */
-    fun toTxn(l: ImportLine, accountId: Long, platforms: List<app.wallettracker.data.Platform> = emptyList()): Txn {
+    fun toTxn(l: ImportLine, accountId: Long, shops: List<String> = emptyList()): Txn {
         val amount = abs(l.line.amount)
         return when (l.kind) {
             TxKind.TRANSFER -> {
@@ -149,18 +149,20 @@ object ImportPlanner {
             else -> Txn(
                 kind = l.kind, date = l.line.date, amount = amount, categoryId = l.categoryId, subcategoryId = l.subcategoryId,
                 accountId = accountId, note = l.note, importRef = l.ref,
-                viaId = platformIn(l.line.description, platforms),
-            )
+            ).let { t ->
+                // An online shop used before, named in the bank's description ("IFOOD *…"): bought online there.
+                shopIn(l.line.description, shops)?.let { t.copy(online = true, shop = it) } ?: t
+            }
         }
     }
 
-    /** A payment platform named in the bank's description ("PAYPAL *UBER" -> PayPal), if the user has it. */
-    fun platformIn(description: String, platforms: List<app.wallettracker.data.Platform>): Long? {
+    /** An online shop the user has used, named in the bank's description ("IFOOD *PIZZERIA" -> iFood). */
+    fun shopIn(description: String, shops: List<String>): String? {
         val d = description.lowercase().replace(Regex("[^a-z0-9]+"), " ")
-        return platforms.firstOrNull { p ->
-            val n = p.name.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
+        return shops.firstOrNull { s ->
+            val n = s.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
             n.length >= 3 && Regex("\\b${Regex.escape(n)}\\b").containsMatchIn(d)
-        }?.id
+        }
     }
 
     // ---------------------------------------------------------------- transfers

@@ -1225,13 +1225,28 @@
     <string name="chart_converted_note">≈ = convertito al cambio</string>
     <string name="online_shop">Negozio online</string>
     <string name="online_shop_hint">Sito o app, es. Amazon</string>
-    <string name="online_shop_same_empty">Come il negozio (ancora vuoto)</string>
-    <string name="online_same_as_store">Uguale al negozio</string>
+    <string name="online_shop_same_empty">Il nome del negozio (scrivi prima il negozio)</string>
+    <string name="online_same_as_store">Usa «%1$s»</string>
     <string name="online_group">Acquisti online</string>
-    <string name="online_same_setting">«Uguale al negozio» già attivo</string>
-    <string name="online_same_setting_hint">Quando attivi «Comprato online»</string>
+    <string name="online_same_setting">«Usa …» già attivo</string>
+    <string name="online_same_setting_hint">Con «Comprato online», il negozio online prende subito il nome scritto in «Negozio»</string>
     <string name="chart_currency_label">Valuta mostrata</string>
     <string name="chart_all_in">Tutto in %1$s</string>
     <string name="chart_as_paid_desc">Ogni importo nella valuta in cui l\'hai pagato</string>
     <string name="map_no_city">Senza città</string>
+    <string name="map_no_specific_city">Senza città precisa</string>
+    <plurals name="map_other_cities">
+        <item quantity="one">%1$d altra città</item>
+        <item quantity="other">Altre %1$d città</item>
+    </plurals>
+    <!-- 14 Dec 2026: "Pagato tramite" unito al negozio online; una persona sui movimenti -->
+    <string name="cat_received">Ricevuti da altri</string>
+    <string name="person_sent_to">Inviato a</string>
+    <string name="person_received_from">Ricevuto da</string>
+    <string name="person_choose">Scegli una persona (facoltativo)</string>
+    <string name="ask_person">Chiedi la persona</string>
+    <string name="ask_person_hint">I suoi movimenti mostrano «Inviato a» o «Ricevuto da»</string>
+    <string name="ask_person_whole_category">Attivo per tutta la categoria</string>
+    <string name="people_sent">Inviati</string>
+    <string name="people_received">Ricevuti</string>
 </resources>

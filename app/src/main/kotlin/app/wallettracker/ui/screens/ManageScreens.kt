@@ -472,6 +472,7 @@ fun CategoryEditScreen(vm: AppViewModel, categoryId: Long, kind: CategoryKind, o
     var choosingIcon by remember { mutableStateOf(false) }
     var color by rememberSaveable { mutableIntStateOf(existing?.color ?: Defaults.palette[data.categories.size % Defaults.palette.size].toInt()) }
     var archived by rememberSaveable { mutableStateOf(existing?.archived ?: false) }
+    var askPerson by rememberSaveable { mutableStateOf(existing?.askPerson ?: false) }
     var showErrors by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -486,7 +487,7 @@ fun CategoryEditScreen(vm: AppViewModel, categoryId: Long, kind: CategoryKind, o
             Category(
                 id = existing?.id ?: 0, kind = existing?.kind ?: kind, key = existing?.key, name = storedName,
                 names = if (storedName.isEmpty()) emptyMap() else names.names(name),
-                icon = icon, color = color, sort = existing?.sort ?: data.categories.size, archived = archived,
+                icon = icon, color = color, sort = existing?.sort ?: data.categories.size, archived = archived, askPerson = askPerson,
             )
         )
         onClose()
@@ -514,6 +515,8 @@ fun CategoryEditScreen(vm: AppViewModel, categoryId: Long, kind: CategoryKind, o
         app.wallettracker.ui.IconField(icon, Color(color), auto = picked == null) { choosingIcon = true }
         Label(stringResource(R.string.color))
         ColorPicker(color) { color = it }
+        // Its entries ask who the money went to / came from (the user's wish, 14 Dec 2026), for every sub-category.
+        SwitchRow(stringResource(R.string.ask_person), stringResource(R.string.ask_person_hint), askPerson) { askPerson = it }
         if (existing != null) {
             SwitchRow(stringResource(R.string.archive_category), stringResource(R.string.archive_category_hint), archived) { archived = it }
             DeleteButton { confirmDelete = true }
@@ -590,12 +593,13 @@ private fun SubcategoriesEditor(vm: AppViewModel, category: Category) {
             initial = s,
             categoryColor = category.color,
             categoryIcon = category.icon,
+            categoryAsks = category.askPerson,
             taken = { n -> exists(n, s?.id ?: -1) },
             onDismiss = { adding = false; editing = null },
-        ) { name, icon, color, names ->
+        ) { name, icon, color, names, ask ->
             vm.saveSubcategory(
-                s?.copy(name = name, icon = icon, color = color, names = names)
-                    ?: Subcategory(categoryId = category.id, name = name, sort = subs.size, icon = icon, color = color, names = names)
+                s?.copy(name = name, icon = icon, color = color, names = names, askPerson = ask)
+                    ?: Subcategory(categoryId = category.id, name = name, sort = subs.size, icon = icon, color = color, names = names, askPerson = ask)
             )
             adding = false
             editing = null

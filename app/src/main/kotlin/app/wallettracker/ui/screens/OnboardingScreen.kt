@@ -152,7 +152,8 @@ fun OnboardingScreen(vm: AppViewModel) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     // Phones older than Android 13 can't switch the app language, so that step is skipped there.
-    val steps = remember { Step.entries.filter { it != Step.LANGUAGE || AppLanguage.supported } }
+    // No payment-platform step any more: "Pagato tramite" was merged into the online shop (14 Dec 2026).
+    val steps = remember { Step.entries.filter { (it != Step.LANGUAGE || AppLanguage.supported) && it != Step.PLATFORMS } }
     // The step survives the activity restart that a language change causes.
     var stepIndex by rememberSaveable { mutableIntStateOf(0) }
     val step = steps[stepIndex]

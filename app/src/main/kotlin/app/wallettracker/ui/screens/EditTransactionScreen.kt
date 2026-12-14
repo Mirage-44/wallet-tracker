@@ -58,6 +58,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.material.icons.rounded.Delete
@@ -281,8 +282,10 @@ fun EditTransactionScreen(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var pickTrip by remember { mutableStateOf(false) }
     var newTrip by remember { mutableStateOf(false) }
-    var pickVia by remember { mutableStateOf(false) }
-    var addingPlatform by remember { mutableStateOf(false) }
+    // "Inviato a / Ricevuto da": who the money went to / came from (14 Dec 2026).
+    var personId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var pickPerson by remember { mutableStateOf(false) }
+    var newPerson by remember { mutableStateOf(false) }
     var editFee by remember { mutableStateOf(false) }
     var editRefund by remember { mutableStateOf(false) }
 
@@ -309,6 +312,7 @@ fun EditTransactionScreen(
             countryChosen = t.country.isNotBlank()
             online = t.online
             shop = t.shop
+            personId = t.personId
             shopSame = t.online && t.shop.isNotBlank() && t.shop.trim().equals(t.place.trim(), ignoreCase = true)
             tripId = t.tripId
             tripTouched = true
@@ -371,6 +375,11 @@ fun EditTransactionScreen(
     // A fee of a purchase: everything but the amount and the note comes from the purchase (locked).
     val feeParent = if (link == app.wallettracker.data.LinkKind.FEE) linkedTo?.let { data.txnById[it] }?.takeIf { it.id != existing?.id } else null
     val isFeeForm = feeParent != null
+    // "Inviato a / Ricevuto da": only where the category or sub-category asks for it (the user's wish, 14 Dec 2026).
+    val asksPerson = kind != TxKind.TRANSFER && !isFeeForm && (
+        categoryId?.let { data.categoryById[it] }?.askPerson == true ||
+            subcategoryId?.let { data.subcategoryById[it] }?.takeIf { it.categoryId == categoryId }?.askPerson == true
+        )
     // The fee/refund filled in on this screen: only for a new payment that isn't itself linked.
     val showExtras = existing == null && kind == TxKind.EXPENSE && link == null
     val autoFee = ((amount ?: 0L) * extraPct + 500) / 1000
@@ -439,7 +448,7 @@ fun EditTransactionScreen(
                 place = if (isTransfer) "" else place.trim(),
                 linkedTo = if (isTransfer) null else linkedTo,
                 link = if (isTransfer || linkedTo == null) null else link,
-                viaId = if (isTransfer) null else viaId?.takeIf { id -> data.platforms.any { it.id == id } },
+                viaId = null, // "Pagato tramite" was merged into the online shop (DB 13)
                 debtId = if (isTransfer) null else debtId?.takeIf { id -> data.debts.any { it.id == id } },
                 // The city stays even when bought online (a cinema ticket on its site). An online purchase with no city has a
                 // country only when one was picked for it (a shop that sells in one country only); otherwise it's "anywhere" (a subscription).
@@ -451,7 +460,8 @@ fun EditTransactionScreen(
                     else -> ""
                 },
                 online = !isTransfer && online,
-                shop = if (isTransfer || !online) "" else if (shopSame) place.trim() else shop.trim(),
+                shop = if (isTransfer || !online) "" else if (shopSame && place.isNotBlank()) place.trim() else shop.trim(),
+                personId = if (asksPerson) personId?.takeIf { id -> data.personById.containsKey(id) } else null,
                 tripId = tripId?.takeIf { id -> data.tripById.containsKey(id) },
                 parts = if (catSplitting && categoryId != null) {
                     val sub = subcategoryId?.takeIf { s -> subsHere.any { it.id == s } }
@@ -503,8 +513,7 @@ fun EditTransactionScreen(
         tripId?.let { data.tripById[it] }?.let { add(it.name) }
         if (kind != TxKind.TRANSFER) {
             // Bought online, and where (the online shop, or the store when "Same as store").
-            if (online) add(stringResource(R.string.place_bought_online) + ((if (shopSame) place else shop).trim().takeIf { it.isNotEmpty() }?.let { ": $it" } ?: ""))
-            viaId?.let { id -> data.platforms.firstOrNull { it.id == id } }?.let { add(it.name) }
+            if (online) add(stringResource(R.string.place_bought_online) + ((if (shopSame && place.isNotBlank()) place else shop).trim().takeIf { it.isNotEmpty() }?.let { ": $it" } ?: ""))
             if (showExtras && hasFee) add(stringResource(R.string.extra_seg_fee))
             if (showExtras && hasRefund) add(stringResource(R.string.extra_seg_refund))
             if (catSplitting) add(stringResource(R.string.parts_toggle))
@@ -568,11 +577,26 @@ fun EditTransactionScreen(
                     isError = showErrors && link != app.wallettracker.data.LinkKind.FEE, data = data,
                     // New ones can be made right here, without losing what's already typed.
                     onCreateCategory = { name, icon, names -> vm.quickAddCategory(name, categoryKind, names, icon) },
-                    onCreateSubcategory = { catId, name, emoji, color, names -> vm.quickAddSubcategory(catId, name, emoji, color, names) },
+                    onCreateSubcategory = { catId, name, emoji, color, names, ask -> vm.quickAddSubcategory(catId, name, emoji, color, names, ask) },
                 ) { c, s ->
                     categoryId = c
                     subcategoryId = s
                 }
+            }
+            // Who the money went to / came from: slides open under the category when it asks for it.
+            AnimatedVisibility(
+                visible = asksPerson,
+                enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(280), expandFrom = Alignment.Top) +
+                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(280, delayMillis = 60)),
+                exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(220), shrinkTowards = Alignment.Top) +
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)),
+            ) {
+                app.wallettracker.ui.PickerField(
+                    label = stringResource(if (kind == TxKind.INCOME) R.string.person_received_from else R.string.person_sent_to),
+                    value = personId?.let { data.personById[it] }?.name,
+                    placeholder = stringResource(R.string.person_choose),
+                    leading = null, isError = false, icon = Icons.Rounded.Person,
+                ) { pickPerson = true }
             }
             val noteField: @Composable () -> Unit = {
                 NoteField(data, note, { note = it }, suggestions = if (isFeeForm) emptyList() else remember(data, kind, note, categoryId, subcategoryId) {
@@ -684,8 +708,6 @@ fun EditTransactionScreen(
         val trip = tripId?.let { data.tripById[it] }
         OptionRow(Icons.Rounded.Luggage, stringResource(R.string.trip_row), trip?.name ?: none, onClick = { pickTrip = true }, valueStrong = trip != null)
         if (!isTransfer) {
-            val via = viaId?.let { id -> data.platforms.firstOrNull { it.id == id }?.name }
-            OptionRow(Icons.Rounded.SyncAlt, stringResource(R.string.via_row), via ?: none, onClick = { pickVia = true }, valueStrong = via != null)
             if (showExtras) {
                 val fee = extraCents?.takeIf { it > 0 }
                 OptionRow(
@@ -749,8 +771,8 @@ fun EditTransactionScreen(
             tripTouched = true
         }
     }
-    if (pickVia) PlatformPickerSheet(data.platforms, viaId, onDismiss = { pickVia = false }, onAdd = { addingPlatform = true }) { viaId = it; pickVia = false }
-    if (addingPlatform) AddPlatformDialog(onDismiss = { addingPlatform = false }) { name -> addingPlatform = false; pickVia = false; scope.launch { viaId = vm.addPlatform(name) } }
+    if (pickPerson) PersonPickerSheet(data.people, personId, income = kind == TxKind.INCOME, onDismiss = { pickPerson = false }, onNew = { newPerson = true }) { personId = it; pickPerson = false }
+    if (newPerson) PersonDialog(vm, null, onDismiss = { newPerson = false }) { id -> newPerson = false; pickPerson = false; personId = id }
     if (editFee) {
         val payAcc = accountId?.let { data.accountById[it] }
         val isFee = hasFee
@@ -1230,16 +1252,15 @@ private fun SmallSheet(title: String, onDismiss: () -> Unit, content: @Composabl
     }
 }
 
-/** "Pagato tramite": none, the platforms, or a new one. Deleting them is in Settings → Payment platforms. */
+/** "Inviato a / Ricevuto da": nobody, the people in the app's own contacts, or a new one. */
 @Composable
-private fun PlatformPickerSheet(platforms: List<app.wallettracker.data.Platform>, viaId: Long?, onDismiss: () -> Unit, onAdd: () -> Unit, onPick: (Long?) -> Unit) {
-    SmallSheet(stringResource(R.string.via_row), onDismiss) {
-        app.wallettracker.ui.ListChoiceRow(Icons.Rounded.Close, stringResource(R.string.extra_none), viaId == null) { onPick(null) }
-        platforms.forEach { p -> app.wallettracker.ui.ListChoiceRow(Icons.Rounded.SyncAlt, p.name, viaId == p.id) { onPick(p.id) } }
-        app.wallettracker.ui.ListChoiceRow(Icons.Rounded.Add, stringResource(R.string.via_add_new), false, accent = true, onClick = onAdd)
+private fun PersonPickerSheet(people: List<app.wallettracker.data.Person>, personId: Long?, income: Boolean, onDismiss: () -> Unit, onNew: () -> Unit, onPick: (Long?) -> Unit) {
+    SmallSheet(stringResource(if (income) R.string.person_received_from else R.string.person_sent_to), onDismiss) {
+        app.wallettracker.ui.ListChoiceRow(Icons.Rounded.Close, stringResource(R.string.extra_none), personId == null) { onPick(null) }
+        people.forEach { p -> app.wallettracker.ui.ListChoiceRow(Icons.Rounded.Person, p.name, personId == p.id) { onPick(p.id) } }
+        app.wallettracker.ui.ListChoiceRow(Icons.Rounded.Add, stringResource(R.string.person_new), false, accent = true, onClick = onNew)
     }
 }
-
 /** Two buttons at the bottom of a small sheet: "Togli" (when there's something to take away) and "OK". */
 @Composable
 private fun SheetButtons(onRemove: (() -> Unit)?, okEnabled: Boolean, onOk: () -> Unit) {
@@ -1347,73 +1368,6 @@ private fun NewTripDialog(day: Long, onDismiss: () -> Unit, onCreate: (name: Str
             },
             dismissButton = { TextButton(onClick = { picking = 0 }) { Text(stringResource(R.string.cancel)) } },
         ) { DatePicker(state) }
-    }
-}
-
-/** A new payment platform, made on the spot (deleting them is in Settings → Payment platforms). */
-@Composable
-private fun AddPlatformDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.via_new)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = name, onValueChange = { name = it }, singleLine = true, shape = WShape.field, modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.name)) }, placeholder = { Text("PayPal, Wise, Satispay…") },
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                )
-                Text(stringResource(R.string.via_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        },
-        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onCreate(name) }) { Text(stringResource(R.string.create)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
-/** Delete payment platforms (also used in Settings). Asks before deleting. */
-@Composable
-fun PlatformsDialog(vm: AppViewModel, platforms: List<app.wallettracker.data.Platform>, onDismiss: () -> Unit) {
-    var deleting by remember { mutableStateOf<app.wallettracker.data.Platform?>(null) }
-    var newName by remember { mutableStateOf("") }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.via_manage)) },
-        text = {
-            Column {
-                platforms.forEach { p ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.SyncAlt, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.width(12.dp))
-                        Text(p.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                        IconButton(onClick = { deleting = p }) { Icon(Icons.Rounded.Delete, stringResource(R.string.delete), tint = MaterialTheme.colorScheme.error) }
-                    }
-                }
-                if (platforms.isEmpty()) Text(stringResource(R.string.via_none))
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                    OutlinedTextField(
-                        value = newName, onValueChange = { newName = it }, singleLine = true, shape = WShape.field, modifier = Modifier.weight(1f),
-                        placeholder = { Text("PayPal, Wise…") }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                    )
-                    IconButton(enabled = newName.isNotBlank(), onClick = { val n = newName; newName = ""; scope.launch { vm.addPlatform(n) } }) {
-                        Icon(Icons.Rounded.Add, stringResource(R.string.via_add))
-                    }
-                }
-                Text(stringResource(R.string.via_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
-    )
-    deleting?.let { p ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text(stringResource(R.string.via_delete_title, p.name)) },
-            text = { Text(stringResource(R.string.via_delete_text, p.name)) },
-            confirmButton = { TextButton(onClick = { vm.deletePlatform(p.id); deleting = null }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } },
-        )
     }
 }
 

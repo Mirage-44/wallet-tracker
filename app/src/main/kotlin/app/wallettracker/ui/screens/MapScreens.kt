@@ -100,11 +100,11 @@ private fun openCities(vm: AppViewModel, period: Period, keys: Set<String>, onOp
 
 /**
  * Opens the entries of a whole country in the period: with a city or not (an online purchase from a shop there).
- * [cityKey]: only one part of it, e.g. "online" (what was bought online with no city).
+ * [cityKeys]: only part of it (`"online"` and `""`: what has no city). [cc] "": no country ("Ovunque").
  */
-private fun openCountry(vm: AppViewModel, period: Period, cc: String, cityKey: String?, onOpenFiltered: () -> Unit) {
+private fun openCountry(vm: AppViewModel, period: Period, cc: String, cityKeys: Set<String>, onOpenFiltered: () -> Unit) {
     vm.filter.value = TxFilter(
-        countries = setOf(cc), cities = cityKey?.let { setOf(it) } ?: emptySet(),
+        countries = setOf(cc), cities = cityKeys,
         from = period.start?.toEpochDay(), to = period.end?.toEpochDay(),
     )
     onOpenFiltered()
@@ -120,7 +120,7 @@ private fun CityRow(s: Calc.CitySpend, data: AppData, wholeCountry: Boolean = fa
         val flag = Geo.flag(s.country)
         Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
             when {
-                s.key == "online" -> Icon(Icons.Rounded.Language, null, tint = MaterialTheme.colorScheme.primary)
+                s.key == "online" || s.key == "anywhere" -> Icon(Icons.Rounded.Language, null, tint = MaterialTheme.colorScheme.primary)
                 flag.isNotEmpty() -> Text(flag, fontSize = 22.sp)
                 else -> Icon(Icons.Rounded.LocationOff, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -130,6 +130,7 @@ private fun CityRow(s: Calc.CitySpend, data: AppData, wholeCountry: Boolean = fa
             Text(
                 when {
                     s.key == "online" -> stringResource(R.string.place_online)
+                    s.key == "anywhere" -> stringResource(R.string.country_anywhere)
                     wholeCountry -> Geo.countryName(s.country)
                     s.city.isBlank() -> stringResource(R.string.map_no_city)
                     else -> s.city
@@ -150,6 +151,46 @@ private fun CityRow(s: Calc.CitySpend, data: AppData, wholeCountry: Boolean = fa
     }
 }
 
+/**
+ * Under a tapped country: how its total splits, so it adds up (the user's wish, 11 Dec 2026): each city with its
+ * amount, the rest of the cities in one line when there are more than [maxCities], then what has no specific city
+ * (e.g. bought online from a shop in that country). Indented under the country's name.
+ */
+@Composable
+private fun CountryBreakdown(
+    cs: Calc.CountrySpend, data: AppData, maxCities: Int,
+    onCity: (String) -> Unit, onNoCity: () -> Unit, onAll: () -> Unit,
+) {
+    val shown = cs.cities.take(maxCities)
+    val rest = cs.cities.drop(maxCities)
+    Column(Modifier.fillMaxWidth().padding(start = 44.dp, bottom = 6.dp)) {
+        shown.forEach { s -> BreakdownLine(s.city, s, data) { onCity(s.key) } }
+        if (rest.isNotEmpty()) {
+            val cur = LinkedHashMap<String, Long>()
+            rest.forEach { s -> s.byCurrency.forEach { (c, v) -> cur[c] = (cur[c] ?: 0L) + v } }
+            val sum = Calc.CitySpend("rest", "", cs.total.country, rest.sumOf { it.amount }, rest.sumOf { it.entries }, cur)
+            BreakdownLine(pluralStringResource(R.plurals.map_other_cities, rest.size, rest.size), sum, data, onAll)
+        }
+        cs.noCity?.let { s -> BreakdownLine(stringResource(R.string.map_no_specific_city), s, data, onNoCity) }
+    }
+}
+
+/** One line of [CountryBreakdown]: name, how many entries, amount (as paid). */
+@Composable
+private fun BreakdownLine(name: String, s: Calc.CitySpend, data: AppData, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(WShape.small).clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(pluralStringResource(R.plurals.map_entries, s.entries, s.entries), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(8.dp))
+        MixedTotal(s.byCurrency.ifEmpty { mapOf(data.mainCurrency to s.amount) }, data, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+    }
+}
+
 // ---------------------------------------------------------------- the card in Charts
 
 @Composable
@@ -163,6 +204,8 @@ fun SpendingMapCard(vm: AppViewModel, data: AppData, period: Period, onOpenMap: 
     // A country tapped away from the pins (only one with expenses in the period; online ones with that country count).
     var country by remember { mutableStateOf<String?>(null) }
     val countryRow = remember(inPeriod, country) { country?.let { Calc.spendingInCountry(data, inPeriod, it) } }
+    // Bought online with no country: could be from anywhere (it replaces the old "Online" row, the user's wish).
+    val anywhere = remember(inPeriod) { Calc.spendingAnywhere(data, inPeriod) }
     val currency = data.mainCurrency
     SectionCard(Modifier.tourTarget("charts_map")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -191,19 +234,23 @@ fun SpendingMapCard(vm: AppViewModel, data: AppData, period: Period, onOpenMap: 
             return@SectionCard
         }
         Spacer(Modifier.height(8.dp))
-        // A tapped country: its total, then its top cities and what has no city (bought online), so they add up.
-        // Otherwise the tapped dot first, then the top cities.
+        // A tapped country: its total, then how it splits (each city, then what has no specific city), so it adds up.
+        // Otherwise the tapped dot first, then the top cities, then "Ovunque".
         if (countryRow != null) {
             val cc = countryRow.total.country
-            CityRow(countryRow.total, data, wholeCountry = true) { openCountry(vm, period, cc, null, onOpenFiltered) }
-            countryRow.cities.take(4).forEach { s -> CityRow(s, data) { openCity(vm, period, s.key, onOpenFiltered) } }
-            countryRow.noCity?.let { s -> CityRow(s, data) { openCountry(vm, period, cc, s.key, onOpenFiltered) } }
+            CityRow(countryRow.total, data, wholeCountry = true) { openCountry(vm, period, cc, emptySet(), onOpenFiltered) }
+            CountryBreakdown(
+                countryRow, data, maxCities = 6,
+                onCity = { openCity(vm, period, it, onOpenFiltered) },
+                onNoCity = { openCountry(vm, period, cc, setOf("online", ""), onOpenFiltered) },
+                onAll = { openCountry(vm, period, cc, emptySet(), onOpenFiltered) },
+            )
         } else {
             val chosen = placed?.spots?.firstOrNull { it.spend.key == selected }?.spend
             val top = spends.filter { it.key != "online" && it.key != chosen?.key }.take(if (chosen != null) 4 else 5)
             (listOfNotNull(chosen) + top).forEach { s -> CityRow(s, data) { openCity(vm, period, s.key, onOpenFiltered) } }
         }
-        placed?.online?.let { s -> CityRow(s, data) { openCity(vm, period, s.key, onOpenFiltered) } }
+        if (countryRow == null) anywhere?.let { s -> CityRow(s, data) { openCountry(vm, period, "", setOf("online"), onOpenFiltered) } }
         val unplaced = placed?.unplaced.orEmpty()
         if (unplaced.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
@@ -410,8 +457,15 @@ fun MapScreen(vm: AppViewModel, startPinning: Boolean, onBack: () -> Unit, onOpe
                         }
                         countryRow != null -> {
                             val cc = countryRow.total.country
-                            CityRow(countryRow.total, data, wholeCountry = true) { openCountry(vm, period, cc, null, onOpenFiltered) }
-                            Button(onClick = { openCountry(vm, period, cc, null, onOpenFiltered) }, modifier = Modifier.fillMaxWidth(), shape = WShape.button) {
+                            CityRow(countryRow.total, data, wholeCountry = true) { openCountry(vm, period, cc, emptySet(), onOpenFiltered) }
+                            CountryBreakdown(
+                                countryRow, data, maxCities = 3,
+                                onCity = { openCity(vm, period, it, onOpenFiltered) },
+                                onNoCity = { openCountry(vm, period, cc, setOf("online", ""), onOpenFiltered) },
+                                onAll = { openCountry(vm, period, cc, emptySet(), onOpenFiltered) },
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Button(onClick = { openCountry(vm, period, cc, emptySet(), onOpenFiltered) }, modifier = Modifier.fillMaxWidth(), shape = WShape.button) {
                                 Text(stringResource(R.string.see_entries), maxLines = 1)
                             }
                         }

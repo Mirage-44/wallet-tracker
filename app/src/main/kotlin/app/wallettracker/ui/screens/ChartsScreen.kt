@@ -314,6 +314,9 @@ fun ChartsScreen(
                 }
             }
 
+            // Money with people (sent to / received from), when there is any in the period (14 Dec 2026).
+            item { PeopleCard(vm, data, period, onOpenFiltered) }
+
             item {
                 SectionCard {
                     SectionTitle(stringResource(R.string.spending_over_time))
@@ -435,5 +438,55 @@ private fun CurrencyMenu(mode: String, modes: List<String>, main: String, onPick
                 )
             }
         }
+    }
+}
+
+/**
+ * "Persone": how much went to and came from each person in the period (the user's wish, 14 Dec 2026), biggest first:
+ * entries with that person ("Inviato a / Ricevuto da") and repayments of credits and debts. Tapping one opens their
+ * entries. Not shown when there's nothing with people in the period.
+ */
+@Composable
+private fun PeopleCard(vm: AppViewModel, data: app.wallettracker.data.AppData, period: app.wallettracker.domain.Period, onOpenFiltered: () -> Unit) {
+    val money = remember(data, period) { Calc.moneyByPerson(data, data.transactions.filter { period.contains(it.date) }) }
+    if (money.isEmpty()) return
+    val extra = LocalExtraColors.current
+    SectionCard {
+        SectionTitle(stringResource(R.string.people_title))
+        Spacer(Modifier.height(8.dp))
+        money.forEach { m ->
+            val person = data.personById[m.personId] ?: return@forEach
+            Row(
+                Modifier.fillMaxWidth().clip(WShape.field).clickable {
+                    vm.filter.value = TxFilter(people = setOf(m.personId), from = period.start?.toEpochDay(), to = period.end?.toEpochDay())
+                    onOpenFiltered()
+                }.padding(horizontal = 4.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PersonBadge(person.name, null, 36.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(person.name, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        androidx.compose.ui.res.pluralStringResource(R.plurals.map_entries, m.entries, m.entries),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (m.sentPaid.isNotEmpty()) PersonAmount(stringResource(R.string.people_sent), m.sentPaid, data, extra.expense)
+                    if (m.receivedPaid.isNotEmpty()) PersonAmount(stringResource(R.string.people_received), m.receivedPaid, data, extra.income)
+                }
+            }
+        }
+    }
+}
+
+/** "Inviati 120,00 €" (as paid; mixed currencies: the main-currency total and each one). */
+@Composable
+private fun PersonAmount(label: String, paid: Map<String, Long>, data: app.wallettracker.data.AppData, color: Color) {
+    Row(verticalAlignment = Alignment.Top) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+        Spacer(Modifier.width(8.dp))
+        app.wallettracker.ui.MixedTotal(paid, data, style = MaterialTheme.typography.bodyMedium, color = color, fontWeight = FontWeight.Medium)
     }
 }

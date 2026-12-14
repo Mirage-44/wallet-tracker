@@ -103,7 +103,7 @@ class FeeRulesAndFiltersTest {
 
     @Test
     fun newFilters() {
-        val buy = Txn(id = 1, kind = TxKind.EXPENSE, date = 1, amount = 1_000, categoryId = 5, subcategoryId = 50, accountId = 1, place = "Lidl Centro", viaId = 9)
+        val buy = Txn(id = 1, kind = TxKind.EXPENSE, date = 1, amount = 1_000, categoryId = 5, subcategoryId = 50, accountId = 1, place = "Lidl Centro", online = true, shop = "PayPal")
         val fee = Txn(id = 2, kind = TxKind.EXPENSE, date = 1, amount = 10, accountId = 1, linkedTo = 1, link = LinkKind.FEE)
         val transfer = Txn(id = 3, kind = TxKind.TRANSFER, date = 1, amount = 5_000, accountId = 1, toAccountId = 2, fee = 200)
         val refund = Txn(id = 4, kind = TxKind.INCOME, date = 2, amount = 300, categoryId = 8, accountId = 1, linkedTo = 1, link = LinkKind.REFUND, debtId = 77)
@@ -118,7 +118,7 @@ class FeeRulesAndFiltersTest {
         assertEquals(listOf(1L, 5L), ids(TxFilter(categories = setOf(5))))                // the whole category (not its fee)
         assertEquals(listOf(1L, 2L, 3L), ids(TxFilter(categories = setOf(FEES_ID), subcategories = setOf(50))))
         assertEquals(listOf(1L), ids(TxFilter(places = setOf("lidl centro"))))           // upper/lower case doesn't matter
-        assertEquals(listOf(1L), ids(TxFilter(platforms = setOf(9))))
+        assertEquals(listOf(1L), ids(TxFilter(shops = setOf("paypal"))))                 // online shop ("Pagato tramite" merged into it)
         assertEquals(listOf(4L), ids(TxFilter(links = setOf(LinkFilter.REFUNDS))))
         assertEquals(listOf(1L), ids(TxFilter(links = setOf(LinkFilter.WITH_LINKED))))
         assertEquals(listOf(4L), ids(TxFilter(links = setOf(LinkFilter.DEBTS))))

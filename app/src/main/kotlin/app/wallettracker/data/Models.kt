@@ -105,6 +105,8 @@ data class Category(
     val archived: Boolean = false,
     /** The custom name in each app language ("it", "en"), filled by the translator; editable. */
     val names: Map<String, String> = emptyMap(),
+    /** Its entries ask who the money went to / came from ("Chiedi la persona", since DB 13), for all its sub-categories. */
+    val askPerson: Boolean = false,
 )
 
 /**
@@ -122,6 +124,8 @@ data class Subcategory(
     val icon: String = "",
     /** The name in each app language ("it", "en"); [name] is kept as typed. */
     val names: Map<String, String> = emptyMap(),
+    /** Its entries ask who the money went to / came from, even when its category doesn't (since DB 13). */
+    val askPerson: Boolean = false,
 )
 
 /** Someone in the app's own address book ("rubrica"): people who owe you, or you owe. */
@@ -249,6 +253,8 @@ data class Txn(
     val online: Boolean = false,
     /** Bought online: the online shop or website it was bought on ("" = not given); may equal [place]. Since DB 12. */
     val shop: String = "",
+    /** The person the money went to (an expense) or came from (an income), from the app's own contacts (since DB 13). */
+    val personId: Long? = null,
     /** The trip it belongs to. */
     val tripId: Long? = null,
     /** A bill divided into categories: each category's share ([categoryId] is the first one's). */
@@ -368,6 +374,11 @@ data class AppData(
     /** Items still waiting for the user. */
     val inboxOpen: List<InboxItem> by lazy { inbox.filter { !it.resolved } }
     val platformById: Map<Long, Platform> by lazy { platforms.associateBy { it.id } }
+    /** Online shops used before (and old payment platforms), for recognising them in bank statements. */
+    val knownShops: List<String> by lazy {
+        (transactions.asSequence().filter { it.online }.map { it.shop.trim() } + platforms.asSequence().map { it.name.trim() })
+            .filter { it.length >= 3 }.distinctBy { it.lowercase() }.toList()
+    }
     val txnById: Map<Long, Txn> by lazy { transactions.associateBy { it.id } }
     /** Fees and refunds linked to each entry (entry id -> its linked entries). */
     val linkedTo: Map<Long, List<Txn>> by lazy { transactions.filter { it.linkedTo != null }.groupBy { it.linkedTo!! } }

@@ -18,6 +18,8 @@ object Backup {
         root.put("version", VERSION)
         root.put("exportedAt", System.currentTimeMillis())
         root.put("mainCurrency", data.mainCurrency)
+        // Since DB 13 (still format 9): "who" settings are saved; a file without this gets the built-in defaults.
+        root.put("askPersonSaved", true)
         root.put("accounts", JSONArray().apply {
             data.accounts.forEach { a ->
                 put(JSONObject().apply {
@@ -32,6 +34,7 @@ object Backup {
                 put(JSONObject().apply {
                     put("id", c.id); put("kind", c.kind.name); put("key", c.key ?: JSONObject.NULL); put("name", c.name)
                     put("icon", c.icon); put("color", c.color); put("sort", c.sort); put("archived", c.archived); put("names", namesJson(c.names))
+                    if (c.askPerson) put("askPerson", true)
                 })
             }
         })
@@ -40,6 +43,7 @@ object Backup {
                 put(JSONObject().apply {
                     put("id", s.id); put("categoryId", s.categoryId); put("name", s.name); put("sort", s.sort)
                     put("emoji", s.emoji); put("color", s.color ?: JSONObject.NULL); put("icon", s.icon); put("names", namesJson(s.names))
+                    if (s.askPerson) put("askPerson", true)
                 })
             }
         })
@@ -57,6 +61,7 @@ object Backup {
                     put("place", t.place)
                     put("linkedTo", t.linkedTo ?: JSONObject.NULL); put("link", t.link?.name ?: JSONObject.NULL); put("viaId", t.viaId ?: JSONObject.NULL)
                     put("debtId", t.debtId ?: JSONObject.NULL)
+                    t.personId?.let { put("personId", it) } // since DB 13, optional
                     put("fee", t.fee); put("note", t.note); put("createdAt", t.createdAt)
                     put("splits", JSONArray().apply {
                         t.splits.forEach { s -> put(JSONObject().apply { put("accountId", s.accountId); put("amount", s.amount) }) }
@@ -184,7 +189,11 @@ object Backup {
                 key = if (o.isNull("key")) null else o.getString("key"), name = o.optString("name"),
                 icon = o.getString("icon"), color = o.getInt("color"), sort = o.optInt("sort"), archived = o.optBoolean("archived"),
                 names = namesOf(o.optJSONObject("names")),
+                askPerson = o.optBoolean("askPerson"),
             )
+        }.let { list ->
+            // An older file has no "who" settings: the built-in categories get the defaults.
+            if (root.optBoolean("askPersonSaved")) list else list.map { c -> if (c.key in Defaults.askPersonCategories) c.copy(askPerson = true) else c }
         }
         val accountIds = accounts.map { it.id }.toSet()
         val categoryIds = categories.map { it.id }.toSet()
@@ -193,8 +202,14 @@ object Backup {
                 o.getLong("id"), o.getLong("categoryId"), o.getString("name"), o.optInt("sort"),
                 emoji = o.optString("emoji", ""), color = if (!o.has("color") || o.isNull("color")) null else o.getInt("color"),
                 icon = o.optString("icon", ""), names = namesOf(o.optJSONObject("names")),
+                askPerson = o.optBoolean("askPerson"),
             )
-        }?.filter { it.categoryId in categoryIds } ?: emptyList()
+        }?.filter { it.categoryId in categoryIds }?.let { list ->
+            if (root.optBoolean("askPersonSaved")) list else list.map { s ->
+                val key = categories.firstOrNull { it.id == s.categoryId }?.key
+                if (Defaults.askPersonSubcategories[key].orEmpty().any { it.equals(s.name, ignoreCase = true) }) s.copy(askPerson = true) else s
+            }
+        } ?: emptyList()
         val subIds = subcategories.map { it.id }.toSet()
         fun sub(id: Long?) = id?.takeIf { it in subIds } // a missing sub-category just becomes "none"
         val txns = root.getJSONArray("transactions").objects().map { o ->
@@ -212,6 +227,7 @@ object Backup {
                 link = if (!o.has("link") || o.isNull("link")) null else runCatching { LinkKind.valueOf(o.getString("link")) }.getOrNull(),
                 viaId = o.longOrNull("viaId"),
                 debtId = o.longOrNull("debtId"),
+                personId = o.longOrNull("personId"),
                 city = o.optString("city", ""), country = o.optString("country", ""), online = o.optBoolean("online"), shop = o.optString("shop", ""),
                 tripId = o.longOrNull("tripId"),
                 parts = o.optJSONArray("parts")?.objects()?.mapNotNull { p ->
@@ -259,7 +275,6 @@ object Backup {
             )
         } ?: emptyList()
         val platforms = root.optJSONArray("platforms")?.objects()?.map { o -> Platform(o.getLong("id"), o.getString("name"), o.optInt("sort")) } ?: emptyList()
-        val platformIds = platforms.map { it.id }.toSet()
         val people = root.optJSONArray("people")?.objects()?.map { o ->
             Person(o.getLong("id"), o.getString("name"), o.optString("phone"), o.optString("email"), o.optString("note"), o.optLong("createdAt"))
         } ?: emptyList()
@@ -307,11 +322,16 @@ object Backup {
                 )
             }?.distinctBy { it.accountId to it.symbol } ?: emptyList(),
         ).let { d ->
-            // A link, platform or trip pointing to something not in the file is simply dropped.
+            // A link, person or trip pointing to something not in the file is simply dropped. A payment platform
+            // ("Pagato tramite", merged into the online shop in DB 13) becomes "bought online" at that shop.
+            val platformName = platforms.associate { it.id to it.name }
             d.copy(transactions = d.transactions.map { t ->
+                val via = t.viaId?.let { platformName[it] }
                 t.copy(
                     linkedTo = t.linkedTo?.takeIf { it in txnIds }, link = t.link?.takeIf { t.linkedTo in txnIds },
-                    viaId = t.viaId?.takeIf { it in platformIds }, debtId = t.debtId?.takeIf { it in debtIds },
+                    viaId = null, debtId = t.debtId?.takeIf { it in debtIds },
+                    online = t.online || t.viaId != null, shop = t.shop.ifBlank { via.orEmpty() },
+                    personId = t.personId?.takeIf { it in personIds },
                     tripId = t.tripId?.takeIf { it in tripIds },
                 )
             })

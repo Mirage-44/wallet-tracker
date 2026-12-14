@@ -119,7 +119,7 @@ import java.time.LocalDate
 
 /** A round badge with the person's initial. */
 @Composable
-private fun PersonBadge(name: String, owesMe: Boolean?, size: androidx.compose.ui.unit.Dp = 40.dp) {
+internal fun PersonBadge(name: String, owesMe: Boolean?, size: androidx.compose.ui.unit.Dp = 40.dp) {
     val extra = LocalExtraColors.current
     val c = when (owesMe) { true -> extra.income; false -> extra.expense; null -> MaterialTheme.colorScheme.primary }
     Box(Modifier.size(size).clip(CircleShape).background(c.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
@@ -540,6 +540,8 @@ fun PeopleScreen(vm: AppViewModel, onBack: () -> Unit) {
     var editing by remember { mutableStateOf<Person?>(null) }
     var adding by remember { mutableStateOf(false) }
     val extra = LocalExtraColors.current
+    // All-time money with each person: sent to / received from them (entries with that person, and repayments).
+    val money = remember(data) { app.wallettracker.domain.Calc.moneyByPerson(data, data.transactions).associateBy { it.personId } }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -581,6 +583,18 @@ fun PeopleScreen(vm: AppViewModel, onBack: () -> Unit) {
                             if (contact.isNotEmpty()) Text(contact, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (owesMe.isNotEmpty()) Text(stringResource(R.string.person_owes_you, owesMe), color = extra.income, style = MaterialTheme.typography.bodyMedium)
                             if (iOwe.isNotEmpty()) Text(stringResource(R.string.person_you_owe, iOwe), color = extra.expense, style = MaterialTheme.typography.bodyMedium)
+                            money[p.id]?.let { m ->
+                                fun paid(by: Map<String, Long>): String = when {
+                                    by.isEmpty() -> ""
+                                    by.size == 1 -> by.entries.first().let { (cur, v) -> formatMoney(v, cur, privacy) }
+                                    else -> formatMoney(by.entries.sumOf { (cur, v) -> data.fx.toMain(v, cur) }, data.mainCurrency, privacy)
+                                }
+                                val parts = listOfNotNull(
+                                    paid(m.sentPaid).takeIf { it.isNotEmpty() }?.let { stringResource(R.string.people_sent) + " " + it },
+                                    paid(m.receivedPaid).takeIf { it.isNotEmpty() }?.let { stringResource(R.string.people_received) + " " + it },
+                                )
+                                if (parts.isNotEmpty()) Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                         // Contact them with the phone's own apps (only what was filled in).
                         if (p.phone.isNotBlank()) {

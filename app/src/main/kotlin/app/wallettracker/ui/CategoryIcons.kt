@@ -254,6 +254,7 @@ object CategoryIcons {
             e("shield", Icons.Rounded.Shield, "protezione, protection, garanzia, warranty, sicurezza, security, antivirus, vpn abbonamento"),
             e("realestate", Icons.Rounded.RealEstateAgent, "agenzia immobiliare, real estate, immobili, property, imobiliaria"),
             e("send", Icons.AutoMirrored.Rounded.Send, "trasferimenti, invio soldi, transfer, sent, bonifico, pix, ted, envio"),
+            e("received", Icons.AutoMirrored.Rounded.CallReceived, "ricevuti, ricevuto, received, soldi ricevuti, money received, recebido, da altri, from others"),
             e("undo", Icons.AutoMirrored.Rounded.Undo, "rimborsi, refunds, resi, returns, reembolso, estorno, devolucao"),
             e("handshake", Icons.Rounded.Handshake, "prestiti, loans, debiti, debts, crediti, emprestimo, divida, accordo"),
             e("work", Icons.Rounded.Work, "lavoro, work, job, ufficio, office, trabalho, emprego, freelance"),

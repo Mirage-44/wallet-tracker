@@ -29,9 +29,9 @@ data class TxFilter(
     val subcategories: Set<Long> = emptySet(),
     /** Places, compared without caring about upper/lower case. */
     val places: Set<String> = emptySet(),
-    /** Payment platforms ("tramite"). */
-    val platforms: Set<Long> = emptySet(),
-    /** People: entries that repay their credits/debts, and the purchases split with them. */
+    /** Online shops (compared without caring about upper/lower case). "Pagato tramite" was merged into them (DB 13). */
+    val shops: Set<String> = emptySet(),
+    /** People: entries with that person ("Inviato a / Ricevuto da"), that repay their credits/debts, and the purchases split with them. */
     val people: Set<Long> = emptySet(),
     val links: Set<LinkFilter> = emptySet(),
     /** Cities, as [app.wallettracker.data.WalletDb.pinKey] keys, or "online". */
@@ -47,7 +47,7 @@ data class TxFilter(
     val count: Int
         get() = listOf(
             kinds.isNotEmpty(), accounts.isNotEmpty(), categories.isNotEmpty() || subcategories.isNotEmpty(), from != null || to != null,
-            places.isNotEmpty(), platforms.isNotEmpty(), people.isNotEmpty(), links.isNotEmpty(), cities.isNotEmpty() || countries.isNotEmpty(),
+            places.isNotEmpty(), shops.isNotEmpty(), people.isNotEmpty(), links.isNotEmpty(), cities.isNotEmpty() || countries.isNotEmpty(),
             trips.isNotEmpty() || hideTrips,
         ).count { it }
 
@@ -90,8 +90,8 @@ data class TxFilter(
         if (countries.isNotEmpty() && t.country !in countries) return false
         if (hideTrips && t.tripId != null) return false
         if (trips.isNotEmpty() && (t.tripId == null || t.tripId !in trips)) return false
-        if (platforms.isNotEmpty() && (t.viaId == null || t.viaId !in platforms)) return false
-        if (people.isNotEmpty() && peopleOf(t).none { it in people }) return false
+        if (shops.isNotEmpty() && (!t.online || shops.none { it.equals(t.shop.trim(), ignoreCase = true) })) return false
+        if (people.isNotEmpty() && t.personId !in people && peopleOf(t).none { it in people }) return false
         if (links.isNotEmpty()) {
             val ok = links.any { l ->
                 when (l) {
