@@ -5,9 +5,9 @@ All your accounts, any currency. No account, no ads, no tracking: your data neve
 
 <p>
   <img src="docs/screenshots/home.png" width="200" alt="Home">
-  <img src="docs/screenshots/entries.png" width="200" alt="Entries">
   <img src="docs/screenshots/new-entry.png" width="200" alt="New entry">
   <img src="docs/screenshots/charts.png" width="200" alt="Charts">
+  <img src="docs/screenshots/map.png" width="200" alt="Map: a country and its cities">
 </p>
 
 ## Private by design
@@ -45,14 +45,22 @@ All the details are in [PRIVACY.md](PRIVACY.md).
 - Export to Excel; automatic backups to a folder you choose.
 
 <p>
-  <img src="docs/screenshots/welcome.png" width="200" alt="First setup">
-  <img src="docs/screenshots/home-editor.png" width="200" alt="Home editor">
-  <img src="docs/screenshots/filters.png" width="200" alt="Filters">
-  <img src="docs/screenshots/credits-debts.png" width="200" alt="Credits and debts">
+  <img src="docs/screenshots/entries.png" width="200" alt="Entries">
+  <img src="docs/screenshots/sent-to.png" width="200" alt="Money sent to a person">
+  <img src="docs/screenshots/people.png" width="200" alt="People in Charts">
+  <img src="docs/screenshots/more-options.png" width="200" alt="More options: bought online">
 </p>
 <p>
+  <img src="docs/screenshots/crypto.png" width="200" alt="Crypto account">
+  <img src="docs/screenshots/icons.png" width="200" alt="Icon menu">
+  <img src="docs/screenshots/credits-debts.png" width="200" alt="Credits and debts">
+  <img src="docs/screenshots/filters.png" width="200" alt="Filters">
+</p>
+<p>
+  <img src="docs/screenshots/home-editor.png" width="200" alt="Home editor">
   <img src="docs/screenshots/tour.png" width="200" alt="Quick tour">
   <img src="docs/screenshots/guide.png" width="200" alt="App guide">
+  <img src="docs/screenshots/welcome.png" width="200" alt="First setup">
 </p>
 
 ## Bank statements from any bank

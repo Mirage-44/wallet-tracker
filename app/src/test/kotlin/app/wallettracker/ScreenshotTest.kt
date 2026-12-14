@@ -1,6 +1,12 @@
 package app.wallettracker
 
 import app.wallettracker.ui.KeypadHost
+import app.wallettracker.data.Holding
+import app.wallettracker.data.CryptoPrices
+import app.wallettracker.data.CategoryKind
+import app.wallettracker.ui.screens.AccountEditScreen
+import app.wallettracker.ui.screens.CategoryEditScreen
+import app.wallettracker.R
 import app.wallettracker.ui.screens.ImportScreen
 import app.wallettracker.domain.StatementCheck
 import androidx.compose.ui.test.onNodeWithTag
@@ -45,6 +51,8 @@ import app.wallettracker.ui.screens.GoalsScreen
 import app.wallettracker.ui.screens.GoalEditScreen
 import app.wallettracker.data.Goal
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.test.core.app.ApplicationProvider
 import app.wallettracker.data.Account
 import app.wallettracker.data.AccountType
@@ -195,7 +203,35 @@ class ScreenshotTest {
             ),
             subcategories = base.subcategories,
         )
-        runBlocking { app.repo.replaceAll(data) }
+        // The GitHub pictures (English) also show the newer features: places on the map, online shops, people on
+        // entries, a crypto account. Invented places only (never the maintainer's), "Pagato tramite" is gone (2.6.0).
+        val shown = if (!english) data else {
+            fun sub(key: String, it: String) = base.subcategories.first { s -> s.categoryId == cat(key) && s.name == it }.id
+            val placed = data.transactions.map { t ->
+                when (t.note) {
+                    "Lunch out", "Supermarket", "Pizzeria" -> t.copy(city = "Lyon", country = "FR")
+                    "Concert" -> t.copy(city = "Paris", country = "FR")
+                    "Market" -> t.copy(city = "Lisboa", country = "PT")
+                    "Shoes" -> t.copy(online = true, shop = "Zalando")
+                    "Music" -> t.copy(viaId = null, online = true, place = "Music app", shop = "Music app")
+                    else -> t.copy(viaId = null)
+                }
+            } + listOf(
+                Txn(++id, TxKind.EXPENSE, t0 - 2, 15_000, cat("sent"), bank, note = "Help with the rent", createdAt = 900L, subcategoryId = sub("sent", "Famiglia"), personId = 1),
+                Txn(++id, TxKind.INCOME, t0 - 1, 6_000, cat("received"), bank, note = "Concert ticket back", createdAt = 901L, subcategoryId = sub("received", "Amici"), personId = 2),
+                Txn(++id, TxKind.EXPENSE, t0 - 5, 2_490, cat("travel"), card, note = "Train ticket", createdAt = 902L, place = "Rail app", online = true, shop = "Rail app", city = "Paris", country = "FR"),
+            )
+            val crypto = Account(id = 101, name = "Crypto", currency = "EUR", color = 0xFFF7931A.toInt(), sort = 4, type = AccountType.CRYPTO)
+            data.copy(
+                accounts = data.accounts + crypto, platforms = emptyList(),
+                transactions = placed.sortedWith(compareByDescending<Txn> { it.date }.thenByDescending { it.createdAt }),
+                holdings = listOf(
+                    Holding(101, "BTC", "0.015", "87450.3", System.currentTimeMillis(), CryptoPrices.COINGECKO, "bitcoin"),
+                    Holding(101, "ETH", "0.4", "3120.5", System.currentTimeMillis(), CryptoPrices.COINGECKO, "ethereum"),
+                ),
+            )
+        }
+        runBlocking { app.repo.replaceAll(shown) }
         app.prefs.setOnboarded(true)
         app.prefs.setAllToursSeen(true) // the quick tours have their own screenshots
         vm = AppViewModel(app)
@@ -251,8 +287,74 @@ class ScreenshotTest {
         val t = (BankStatements.read("statement.csv", csv.toByteArray()) as StatementFile.Table).table
         shotEn("import-columns") { ColumnsContent(AppViewModel.ColumnsStep(t, t.guess), "EUR", onCancel = {}) {} }
         shotEn("guide") { GuideScreen({}, {}) }
-        compose.onNodeWithText("Add an expense or an income").performClick()
+        // A topic that is still up to date (14 Dec 2026: some others still describe "Through" and the old number pad).
+        compose.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasText("Find forgotten expenses (check against a statement)"))
+        compose.onNodeWithText("Find forgotten expenses (check against a statement)").performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasText("Find forgotten expenses (check against a statement)"))
         captureEn("guide")
+    }
+
+    /** The newer features for the GitHub page (2.4–2.6): map, people, online shop, icons, crypto. */
+    @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+    @Test
+    @Config(qualifiers = "en-rUS-w400dp-h880dp-xxhdpi")
+    fun docs_en_newer() {
+        withSampleData(english = true)
+        fun screen(name: String) {
+            compose.mainClock.advanceTimeBy(2_000)
+            compose.waitForIdle()
+            com.github.takahirom.roborazzi.captureScreenRoboImage("build/screenshots/en/$name.png")
+        }
+        val d = app.repo.data.value
+        // An entry with the person it went to.
+        shotEn("sent-to") { EditTransactionScreen(vm, d.transactions.first { it.note == "Help with the rent" }.id, null, {}) }
+        // "More options" of an online purchase: the online shop and "Use «…»".
+        shotEn("more-options") { EditTransactionScreen(vm, d.transactions.first { it.note == "Shoes" }.id, null, {}) }
+        compose.onNodeWithText("More options").performScrollTo().performClick()
+        screen("more-options")
+        // Charts: scrolled down to the People card.
+        shotEn("people") { ChartsScreen(vm, {}) }
+        compose.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasText("People"))
+        captureEn("people")
+        // A crypto account.
+        shotEn("crypto") { AccountEditScreen(vm, 101) {} }
+        // The icon menu, for a new category typed "Gym".
+        shotEn("icons") { CategoryEditScreen(vm, -1L, CategoryKind.EXPENSE) {} }
+        compose.onNodeWithText("Name").performTextInput("Gym")
+        compose.onNodeWithText("Chosen from the name").performClick()
+        screen("icons")
+    }
+
+    /** The map in full screen with France tapped: its total and how it splits by city. */
+    @Test
+    @Config(qualifiers = "en-rUS-w400dp-h880dp-xxhdpi")
+    fun docs_en_map() {
+        withSampleData(english = true)
+        shotEn("map") { MapScreen(vm, startPinning = false, onBack = {}, onOpenFiltered = {}) }
+        val root = compose.onRoot().fetchSemanticsNode()
+        val fab = compose.onNodeWithContentDescription(app.getString(R.string.map_zoom_in)).fetchSemanticsNode().boundsInRoot
+        val density = root.layoutInfo.density.density
+        val boxTop = fab.top - 12 * density
+        val boxH = root.size.height - boxTop
+        val w = root.size.width.toFloat()
+        val minY = Geo.mapY(80.0); val maxY = Geo.mapY(-58.0)
+        val k = maxOf(w / 360f, boxH / (maxY - minY))
+        // South-west France, away from the Lyon and Paris pins (a tap on a pin opens that city instead).
+        val x = w / 2 + (-0.8f) * k
+        val y = boxTop + boxH / 2 + (Geo.mapY(44.2) - (minY + maxY) / 2) * k
+        // Let the outlines load first, then tap with long gaps (two quick taps would zoom in instead).
+        Thread.sleep(6_000)
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        repeat(8) {
+            if (compose.onAllNodesWithText("Whole country", substring = true).fetchSemanticsNodes().isNotEmpty()) return@repeat
+            compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(x, y)) }
+            compose.mainClock.advanceTimeBy(2_500)
+            compose.waitForIdle()
+            Thread.sleep(1_500)
+        }
+        captureEn("map")
     }
 
     @Test
