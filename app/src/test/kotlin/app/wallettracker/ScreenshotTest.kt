@@ -287,7 +287,7 @@ class ScreenshotTest {
         val t = (BankStatements.read("statement.csv", csv.toByteArray()) as StatementFile.Table).table
         shotEn("import-columns") { ColumnsContent(AppViewModel.ColumnsStep(t, t.guess), "EUR", onCancel = {}) {} }
         shotEn("guide") { GuideScreen({}, {}) }
-        // A topic that is still up to date (14 Dec 2026: some others still describe "Through" and the old number pad).
+        // One topic opened, as an example.
         compose.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasText("Find forgotten expenses (check against a statement)"))
         compose.onNodeWithText("Find forgotten expenses (check against a statement)").performClick()
         compose.mainClock.advanceTimeBy(1_000)

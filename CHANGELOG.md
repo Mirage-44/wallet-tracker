@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.6.1
+
+- **The guide is up to date again**: several topics in Settings → App guide still told you to use buttons that are gone or have moved (the + and − keys on the number pad, "Fee or refund?", "Paid through", the switches that now sit in "More options"). They're rewritten to match the app as it is now.
+- **Three new guide topics**: "Online purchases", "Money sent to or received from someone" and "Crypto: your coins".
+- **Updated topics**: categories (the icon menu, "Ask who", new sub-categories from the category menu), charts (the currency menu, the People card, trips), the map (tap a country, the "Anywhere" row), people, accounts, and search and filters (city, store, online shop, people).
+- **The privacy lines are correct again**: the welcome screen, Settings → About and the guide said the internet is used only for exchange rates. Since 2.4.0 the app can also download coin prices (only through Tor), and now they say so.
+- No database change: your data and backups stay exactly as in 2.6.0.
+
 ## 2.6.0
 
 - **Who the money went to or came from**: on money sent to others, gifts and money received, a "Sent to" / "Received from" field opens right under the category, where you pick someone from your contacts in the app (or add a new one). It's never required.

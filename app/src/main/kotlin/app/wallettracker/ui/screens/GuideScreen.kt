@@ -26,12 +26,14 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Contacts
+import androidx.compose.material.icons.rounded.CurrencyBitcoin
 import androidx.compose.material.icons.rounded.CurrencyExchange
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Edit
@@ -42,6 +44,7 @@ import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Handshake
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Inbox
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Percent
@@ -106,11 +109,13 @@ val guideSections = listOf(
         GuideTopic("edit_delete", Icons.Rounded.Edit, R.string.guide_edit_delete_title, R.string.guide_edit_delete_body, GuideAction.ENTRIES),
         GuideTopic("search_filter", Icons.Rounded.FilterList, R.string.guide_search_filter_title, R.string.guide_search_filter_body, GuideAction.ENTRIES),
         GuideTopic("place", Icons.Rounded.Place, R.string.guide_place_title, R.string.guide_place_body, GuideAction.NEW_ENTRY),
+        GuideTopic("online", Icons.Rounded.Language, R.string.guide_online_title, R.string.guide_online_body, GuideAction.NEW_ENTRY),
         GuideTopic("split_bill", Icons.Rounded.PieChart, R.string.guide_split_bill_title, R.string.guide_split_bill_body, GuideAction.NEW_ENTRY),
     )),
     GuideSection(R.string.guide_sec_money, listOf(
         GuideTopic("accounts", Icons.Rounded.AccountBalanceWallet, R.string.guide_accounts_title, R.string.guide_accounts_body, GuideAction.ACCOUNTS),
         GuideTopic("currencies", Icons.Rounded.CurrencyExchange, R.string.guide_currencies_title, R.string.guide_currencies_body, GuideAction.CURRENCIES),
+        GuideTopic("crypto", Icons.Rounded.CurrencyBitcoin, R.string.guide_crypto_title, R.string.guide_crypto_body, GuideAction.ACCOUNTS),
         GuideTopic("split_accounts", Icons.AutoMirrored.Rounded.CallSplit, R.string.guide_split_accounts_title, R.string.guide_split_accounts_body, GuideAction.NEW_ENTRY),
         GuideTopic("fees", Icons.Rounded.Percent, R.string.guide_fees_title, R.string.guide_fees_body, GuideAction.NEW_ENTRY),
     )),
@@ -126,6 +131,7 @@ val guideSections = listOf(
         GuideTopic("debts", Icons.Rounded.Handshake, R.string.guide_debts_title, R.string.guide_debts_body, GuideAction.DEBTS),
         GuideTopic("settle", Icons.Rounded.Payments, R.string.guide_settle_title, R.string.guide_settle_body, GuideAction.DEBTS),
         GuideTopic("split_people", Icons.Rounded.Group, R.string.guide_split_people_title, R.string.guide_split_people_body, GuideAction.ENTRIES),
+        GuideTopic("send_receive", Icons.AutoMirrored.Rounded.Send, R.string.guide_send_receive_title, R.string.guide_send_receive_body, GuideAction.NEW_ENTRY),
         GuideTopic("people", Icons.Rounded.Contacts, R.string.guide_people_title, R.string.guide_people_body, GuideAction.PEOPLE),
     )),
     GuideSection(R.string.guide_sec_analyze, listOf(

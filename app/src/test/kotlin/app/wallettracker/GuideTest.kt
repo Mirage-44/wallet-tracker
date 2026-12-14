@@ -43,6 +43,11 @@ class GuideTest {
         assertEquals("split_bill", first("pagamento in più categorie"))
         assertEquals("settle", first("credito saldato"))
         assertEquals("place", first("città del negozio"))
+        assertEquals("online", first("acquisti online"))
+        assertEquals("online", first("paypal"))
+        assertEquals("send_receive", first("soldi inviati"))
+        assertEquals("crypto", first("bitcoin"))
+        assertEquals("add_entry", first("tastierino"))
         assertTrue(searchGuide("zzzz") { ctx.getString(it) }.isEmpty())
     }
 }

@@ -14,7 +14,7 @@ All your accounts, any currency. No account, no ads, no tracking: your data neve
 
 - **No data collection, no telemetry, no analytics, no crash reports, no ads.** The app contains no tracking code and no Google or third-party libraries that phone home.
 - **No account and no cloud.** Everything is stored only on your phone. Android's cloud backup is switched off for this app: nothing is copied to Google Drive or anywhere else.
-- **Internet only for exchange rates**, and only when you ask (or on a schedule you choose): the official public rate files of the European Central Bank and, for currencies the ECB doesn't publish, the United Nations. Optionally through Tor (Orbot). With a crypto account, also public coin prices, only through Tor. Nothing about you is ever sent.
+- **Internet only for exchange rates and coin prices**, and only when you ask (or on a schedule you choose): the official public rate files of the European Central Bank and, for currencies the ECB doesn't publish, the United Nations. Optionally through Tor (Orbot). With a crypto account, also public coin prices, only through Tor. Nothing about you is ever sent.
 - **Your backups are your files**: export them where you want, restore them when you want.
 - **Bank statements are read on the phone** and never sent anywhere.
 - Optional app lock (PIN / fingerprint), amounts hidden with one tap, and the app is hidden in the recent-apps view.
