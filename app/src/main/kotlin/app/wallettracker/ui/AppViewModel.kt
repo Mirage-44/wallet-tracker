@@ -20,6 +20,7 @@ import app.wallettracker.data.Repository
 import app.wallettracker.data.statements.BankStatements
 import app.wallettracker.data.statements.ColumnMapping
 import app.wallettracker.data.statements.Statement
+import app.wallettracker.data.statements.PdfProblem
 import app.wallettracker.data.statements.StatementFile
 import app.wallettracker.data.statements.StatementTable
 import app.wallettracker.data.statements.TableImport
@@ -210,6 +211,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** A table whose columns the user is confirming (first time a layout is seen, or "Colonne" from the review). */
     data class ColumnsStep(val table: StatementTable, val columns: ColumnMapping)
 
+    /** Why a bank file couldn't be opened (the last four: only PDFs). */
+    enum class FileProblem { NOT_READ, LOCKED, WRONG_PASSWORD, SCAN, NO_LINES }
+
     val importSession = MutableStateFlow<ImportSession?>(null)
     /** The next file is opened to check the account against it (see [StatementCheck]). */
     var checkingStatement = false
@@ -226,15 +230,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * Reads a bank file. Standard formats go straight to the review; a table with a known layout too (its columns
-     * were confirmed before); a new table first shows the columns step. Returns an error, or null when it worked.
+     * were confirmed before); a new table first shows the columns step. [password]: for a locked PDF (used once,
+     * never saved). Returns what went wrong, or null when it worked.
      */
-    suspend fun loadStatement(uri: Uri): String? = withContext(Dispatchers.IO) {
+    suspend fun loadStatement(uri: Uri, password: String = ""): FileProblem? = withContext(Dispatchers.IO) {
         try {
-            val bytes = app.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@withContext "?"
+            val bytes = app.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@withContext FileProblem.NOT_READ
             data.first { it.loaded }
-            when (val f = BankStatements.read(uri.lastPathSegment ?: "file", bytes)) {
+            when (val f = BankStatements.read(uri.lastPathSegment ?: "file", bytes, password)) {
                 is StatementFile.Ready -> {
-                    if (f.statement.lines.isEmpty()) return@withContext "empty"
+                    if (f.statement.lines.isEmpty()) return@withContext FileProblem.NOT_READ
                     importColumns.value = null
                     startReview(f.statement, null, null)
                 }
@@ -248,8 +253,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             null
+        } catch (e: PdfProblem) {
+            when (e.reason) {
+                PdfProblem.Reason.PASSWORD -> FileProblem.LOCKED
+                PdfProblem.Reason.WRONG_PASSWORD -> FileProblem.WRONG_PASSWORD
+                PdfProblem.Reason.NO_TEXT -> FileProblem.SCAN
+                PdfProblem.Reason.NO_LINES -> FileProblem.NO_LINES
+            }
         } catch (e: Exception) {
-            e.message ?: "?"
+            FileProblem.NOT_READ
         }
     }
 

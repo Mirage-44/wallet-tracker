@@ -98,6 +98,7 @@ fun StatementCheckContent(vm: AppViewModel, data: AppData, s: AppViewModel.Impor
                         )
                     }
                 }
+                PdfUnexplained(s.statement, currency)
                 Spacer(Modifier.height(10.dp))
                 Text(stringResource(R.string.check_account), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -170,7 +171,7 @@ fun StatementCheckContent(vm: AppViewModel, data: AppData, s: AppViewModel.Impor
                     val shown = if (showAllMissing) check.missing else check.missing.take(6)
                     shown.forEach { l ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(Dates.short(l.line.date), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(64.dp))
+                            Text(Dates.short(l.line.date), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.width(88.dp))
                             Text(l.note.ifBlank { l.line.description }, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.width(8.dp))
                             MoneyText(l.line.amount, currency, color = if (l.line.amount < 0) extra.expense else extra.income, sign = if (l.line.amount > 0) Sign.PLUS else Sign.NONE)

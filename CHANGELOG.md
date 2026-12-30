@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.7.0
+
+- **PDF statements**: "Check against a statement" and "Import bank statement" now open your bank's PDF too, not only CSV, Excel and the other bank formats. The app finds the dates, descriptions, amounts and balances on the page; the first time you confirm the columns, then it remembers that bank's layout.
+- **It understands the usual layouts**: money in and out in one column, in two, or marked D/C, before or after the description; descriptions on several lines; dates without the year; the day written once above its lines or below them; several pages.
+- **It checks itself**: when the lines read don't add up to the balances printed in the PDF, the app says so, because a line may be missing.
+- **Locked PDFs**: if the bank protected the file, the app asks for its password. It's used only to open the file and never saved.
+- A scan or a photo has no text to read, so it can't be used: the app tells you, instead of a generic error.
+- Like every other file, the PDF is read on the phone only and nothing is sent. No new library or permission was added.
+- The dates in the list of missing lines no longer touch the shop's name.
+- No database change: your data and backups stay exactly as before.
+
 ## 2.6.1
 
 - **The guide is up to date again**: several topics in Settings → App guide still told you to use buttons that are gone or have moved (the + and − keys on the number pad, "Fee or refund?", "Paid through", the switches that now sit in "More options"). They're rewritten to match the app as it is now.

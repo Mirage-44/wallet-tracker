@@ -471,12 +471,20 @@
     <!-- v1.5: bank statement import -->
     <string name="import_group">Import</string>
     <string name="import_title">Import bank statement</string>
-    <string name="import_hint">From any bank: CSV, Excel, OFX, QIF, CAMT.053, MT940</string>
+    <string name="import_hint">From any bank: PDF, CSV, Excel, OFX, QIF, CAMT.053, MT940</string>
     <string name="import_intro">Choose the statement file you downloaded from your bank. You\'ll check every line before it\'s saved.</string>
-    <string name="import_supported">Works with any bank: CSV, Excel (.xls, .xlsx), OFX/QFX, QIF, CAMT.053 (XML) and MT940. The first time you use a CSV or Excel file, you confirm which columns hold the date, description and amount.</string>
+    <string name="import_supported">Works with any bank: PDF, CSV, Excel (.xls, .xlsx), OFX/QFX, QIF, CAMT.053 (XML) and MT940. The first time you use a PDF, CSV or Excel file, you confirm which columns hold the date, description and amount.</string>
     <string name="import_choose_file">Choose the file</string>
     <string name="import_private">The file is read on this phone only. Nothing is sent.</string>
-    <string name="import_not_recognised">File not read. Use a CSV, Excel, OFX, QIF, CAMT.053 or MT940 file downloaded from your bank.</string>
+    <string name="import_not_recognised">File not read. Use a PDF, CSV, Excel, OFX, QIF, CAMT.053 or MT940 file downloaded from your bank.</string>
+    <string name="pdf_scan">This PDF has no text to read: it\'s probably a scan or a photo. Download the original PDF from your bank, or the CSV or Excel file.</string>
+    <string name="pdf_no_lines">No lines with a date and an amount were found in this PDF. If your bank offers it, use the CSV or Excel file.</string>
+    <string name="pdf_password_title">This PDF is locked</string>
+    <string name="pdf_password_text">Type the password your bank gave you to open it. It\'s used only now and never saved.</string>
+    <string name="pdf_password_label">Password of the PDF</string>
+    <string name="pdf_password_wrong">Wrong password</string>
+    <string name="pdf_password_open">Open</string>
+    <string name="pdf_unexplained">The lines read from the PDF don\'t add up to its balances (%1$s off): compare them with the PDF, one may be missing.</string>
     <string name="import_file_kind">%1$s file</string>
     <string name="import_change_columns">Columns</string>
     <string name="import_columns_title">File columns</string>
@@ -950,7 +958,7 @@
     <string name="guide_summary_body">• Monthly summary (on the Home tap «This month», or Settings → Export): income, spending, categories and entries of the month.\n• «Export to Excel» (Settings → Export): creates a file with all your entries, to open on a computer.</string>
 
     <string name="guide_import_title">Import your bank statement</string>
-    <string name="guide_import_body">1. Download the transactions file from your bank\'s website or app (CSV, Excel, OFX, QIF, CAMT.053 or MT940).\n2. Settings → Import bank statement → «Choose the file».\n3. The first time you use a CSV or Excel file, confirm which columns hold the date, description and amount: the app guesses them and you check the preview. Then it remembers.\n4. Choose which account the file belongs to.\n5. Check the lines: orange ones need a decision. Tap a line to change it: the same choice goes to similar lines.\n6. Tap «Import». Lines still undecided go to «To handle».\nLines already imported are skipped and transfers between your accounts are recognised. The file is read on the phone only.</string>
+    <string name="guide_import_body">1. Download the transactions file from your bank\'s website or app (PDF, CSV, Excel, OFX, QIF, CAMT.053 or MT940).\n2. Settings → Import bank statement → «Choose the file».\n3. The first time you use a PDF, CSV or Excel file, confirm which columns hold the date, description and amount: the app guesses them and you check the preview. Then it remembers.\n4. Choose which account the file belongs to.\n5. Check the lines: orange ones need a decision. Tap a line to change it: the same choice goes to similar lines.\n6. Tap «Import». Lines still undecided go to «To handle».\nLines already imported are skipped and transfers between your accounts are recognised. The file is read on the phone only.</string>
     <string name="guide_inbox_title">To handle</string>
     <string name="guide_inbox_body">The question mark on the Home turns orange when something waits for your decision: bank lines without a category, possible duplicates, balances to check.\n• Open «To handle» and decide line by line, or discard it.\n• When it\'s grey there\'s nothing to do.</string>
 
@@ -1012,7 +1020,7 @@
         <item quantity="other">Add the %1$d missing lines</item>
     </plurals>
     <string name="guide_check_title">Find forgotten expenses (check against a statement)</string>
-    <string name="guide_check_body">1. Download the statement from your bank\'s website or app.\n2. Settings → Import → \"Check against a statement\" and choose the file.\n3. Pick the account: the app puts the bank\'s balance next to its own and shows the lines that are missing.\n4. \"Add the missing lines\" takes them to the usual review (categories), then saves them.\n5. Entries \"only in the app\" are worth a look: maybe doubled or on the wrong account.</string>
+    <string name="guide_check_body">1. Download the statement from your bank\'s website or app: the PDF is fine too (a scan or a photo isn\'t).\n2. Settings → Import → \"Check against a statement\" and choose the file.\n3. Pick the account: the app puts the bank\'s balance next to its own and shows the lines that are missing.\n4. \"Add the missing lines\" takes them to the usual review (categories), then saves them.\n5. Entries \"only in the app\" are worth a look: maybe doubled or on the wrong account.</string>
     <string name="keypad_delete">Delete (hold: everything)</string>
     <string name="keypad_done">Done</string>
     <string name="show_main_equivalent">Show the %1$s equivalent</string>

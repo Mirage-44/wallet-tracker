@@ -27,8 +27,8 @@ android {
         applicationId = "app.wallettracker"
         minSdk = 29
         targetSdk = 37
-        versionCode = 45
-        versionName = "2.6.1"
+        versionCode = 46
+        versionName = "2.7.0"
     }
 
     signingConfigs {

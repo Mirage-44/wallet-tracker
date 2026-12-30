@@ -38,6 +38,8 @@ import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.rounded.Balance
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -130,19 +132,31 @@ fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onOpenInbox: () -> Unit, 
     var editing by remember { mutableStateOf<String?>(null) }
     var onlyAttention by remember { mutableStateOf(false) }
     val notRecognised = stringResource(R.string.import_not_recognised)
+    val scanned = stringResource(R.string.pdf_scan)
+    val noMovements = stringResource(R.string.pdf_no_lines)
+    // A PDF locked by the bank: its password is asked, and asked again if it's wrong.
+    var locked by remember { mutableStateOf<android.net.Uri?>(null) }
+    var wrongPassword by remember { mutableStateOf(false) }
     // Opened to check an account against a statement: the next file is read for that.
     LaunchedEffect(check) { if (check && vm.importSession.value == null) vm.checkingStatement = true }
     val checking = session?.check ?: check
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            loading = true
-            scope.launch {
-                val err = vm.loadStatement(uri)
-                loading = false
-                if (err != null) snackbar.showSnackbar(notRecognised)
+    fun open(uri: android.net.Uri, password: String = "") {
+        loading = true
+        scope.launch {
+            val problem = vm.loadStatement(uri, password)
+            loading = false
+            wrongPassword = problem == AppViewModel.FileProblem.WRONG_PASSWORD
+            locked = uri.takeIf { wrongPassword || problem == AppViewModel.FileProblem.LOCKED }
+            val message = when (problem) {
+                AppViewModel.FileProblem.NOT_READ -> notRecognised
+                AppViewModel.FileProblem.SCAN -> scanned
+                AppViewModel.FileProblem.NO_LINES -> noMovements
+                else -> null
             }
+            if (message != null) snackbar.showSnackbar(message, duration = SnackbarDuration.Long)
         }
     }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) open(uri) }
     val close = { vm.clearImport(); onBack() }
     BackHandler(onBack = { if (columnsStep != null) vm.cancelColumns() else close() })
     val noLines = stringResource(R.string.col_preview_none)
@@ -257,6 +271,7 @@ fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onOpenInbox: () -> Unit, 
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                    PdfUnexplained(s.statement, account?.currency ?: data.mainCurrency)
                     if (account != null && s.lines.any { it.history }) {
                         Spacer(Modifier.height(6.dp))
                         Text(
@@ -300,6 +315,8 @@ fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onOpenInbox: () -> Unit, 
         }
     }
 
+    locked?.let { uri -> PdfPasswordDialog(wrongPassword, busy = loading, onDismiss = { locked = null }) { open(uri, it) } }
+
     result?.let { r ->
         AlertDialog(
             onDismissRequest = { result = null; onBack() },
@@ -317,6 +334,48 @@ fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onOpenInbox: () -> Unit, 
                 else TextButton(onClick = { result = null; onBack() }) { Text(stringResource(R.string.ok)) }
             },
             dismissButton = if (r.toInbox > 0 || r.balanceMismatch) ({ TextButton(onClick = { result = null; onBack() }) { Text(stringResource(R.string.later)) } }) else null,
+        )
+    }
+}
+
+/** A PDF the bank locked: its password, used once to open the file and never saved. */
+@Composable
+internal fun PdfPasswordDialog(wrong: Boolean, busy: Boolean, onDismiss: () -> Unit, onOpen: (String) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val ready = text.isNotEmpty() && !busy
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Rounded.Lock, null) },
+        title = { Text(stringResource(R.string.pdf_password_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(stringResource(R.string.pdf_password_text))
+                OutlinedTextField(
+                    text, { text = it }, label = { Text(stringResource(R.string.pdf_password_label)) }, singleLine = true, isError = wrong, shape = WShape.field,
+                    supportingText = if (wrong) ({ Text(stringResource(R.string.pdf_password_wrong)) }) else null, modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(autoCorrectEnabled = false, keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (ready) onOpen(text) }),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onOpen(text) }, enabled = ready) { Text(stringResource(R.string.pdf_password_open)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/**
+ * A PDF is read by where things sit on the page: when its lines don't add up to the balances it prints, a line may
+ * have been missed or misread, and the user should know. Nothing is shown when they do (or for other kinds of file).
+ */
+@Composable
+internal fun PdfUnexplained(st: app.wallettracker.data.statements.Statement, currency: String) {
+    val off = st.unexplained?.takeIf { st.format == "PDF" && it != 0L } ?: return
+    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Warning, null, Modifier.size(18.dp), tint = Color(0xFFFF8C00))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            stringResource(R.string.pdf_unexplained, app.wallettracker.ui.formatMoney(abs(off), currency, app.wallettracker.ui.theme.LocalPrivacy.current)),
+            style = MaterialTheme.typography.bodySmall,
         )
     }
 }

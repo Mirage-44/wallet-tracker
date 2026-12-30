@@ -46,7 +46,13 @@ data class Statement(
     val closingBalance: Long? = null,
     /** The file's currency, when it says. */
     val currency: String? = null,
-)
+) {
+    /**
+     * How far the lines are from the change between the two balances printed in the file: 0 = every line was read;
+     * null = the file doesn't print both. A PDF is read by position, so this is how a missed line shows up.
+     */
+    val unexplained: Long? get() = openingBalance?.let { o -> closingBalance?.let { c -> c - o - lines.filter { !it.pending }.sumOf { it.amount } } }
+}
 
 /** A file that was read: ready (the format says what everything is), or a table whose columns the user confirms once. */
 sealed interface StatementFile {
@@ -57,11 +63,14 @@ sealed interface StatementFile {
 /**
  * Reads bank statements from any bank, on the phone (nothing is sent anywhere):
  * - tables: CSV (any separator), Excel .xls and .xlsx: the app guesses the columns, the user confirms once;
+ * - PDF statements: the table is rebuilt from where the text sits on the page, then the same as above;
  * - standard bank formats: OFX/QFX, QIF, CAMT.053 (ISO 20022 XML) and MT940.
  */
 object BankStatements {
 
-    fun read(fileName: String, bytes: ByteArray): StatementFile {
+    /** [password]: for a PDF locked by the bank. Throws [PdfProblem] when a PDF can't be read. */
+    fun read(fileName: String, bytes: ByteArray, password: String = ""): StatementFile {
+        if (isPdf(bytes)) return StatementFile.Table(PdfTable.read(bytes, password))
         if (bytes.size > 8 && bytes[0] == 0xD0.toByte() && bytes[1] == 0xCF.toByte()) return StatementFile.Table(TableImport.table(XlsReader.read(bytes), "Excel"))
         if (bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()) return StatementFile.Table(TableImport.table(XlsxReader.read(bytes), "Excel"))
         val text = Values.decode(bytes)
@@ -75,6 +84,9 @@ object BankStatements {
             else -> StatementFile.Table(TableImport.table(CsvReader.read(text), "CSV"))
         }
     }
+
+    /** "%PDF-" near the start (some programs put a few bytes before it). */
+    private fun isPdf(b: ByteArray): Boolean = String(b, 0, minOf(b.size, 1024), Charsets.ISO_8859_1).contains("%PDF-")
 }
 
 /** Small helpers shared by the readers. */
@@ -218,6 +230,12 @@ object StatementDates {
         ).forEach { names -> names.forEachIndexed { i, n -> put(n, i + 1); if (n.length > 3) putIfAbsent(n.take(3), i + 1) } }
         put("sept", 9); put("juil", 7)
     }
+
+    /** "nov", "Novembro", "sett": the word is a month's name, not just something that starts like one. */
+    internal fun monthOf(word: String): Int? = Values.plain(word).trimEnd('.', ',').let { w ->
+        if (w.length < 3) null else monthNames[w] ?: monthNames.entries.firstOrNull { w.length >= 4 && it.key.startsWith(w) }?.value
+    }
+    internal fun isMonth(word: String): Boolean = monthOf(word) != null
 
     private fun month(word: String): Int? = Values.plain(word).trimEnd('.').let { w -> monthNames[w] ?: monthNames[w.take(4)] ?: monthNames[w.take(3)] }
 

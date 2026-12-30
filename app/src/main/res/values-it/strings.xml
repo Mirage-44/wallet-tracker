@@ -464,12 +464,20 @@
     <!-- v1.5: bank statement import -->
     <string name="import_group">Importa</string>
     <string name="import_title">Importa estratto conto</string>
-    <string name="import_hint">Da qualsiasi banca: CSV, Excel, OFX, QIF, CAMT.053, MT940</string>
+    <string name="import_hint">Da qualsiasi banca: PDF, CSV, Excel, OFX, QIF, CAMT.053, MT940</string>
     <string name="import_intro">Scegli il file dell\'estratto conto scaricato dalla tua banca. Controllerai ogni riga prima che venga salvata.</string>
-    <string name="import_supported">Funziona con qualsiasi banca: CSV, Excel (.xls, .xlsx), OFX/QFX, QIF, CAMT.053 (XML) e MT940. La prima volta che usi un file CSV o Excel, confermi quali colonne sono data, descrizione e importo.</string>
+    <string name="import_supported">Funziona con qualsiasi banca: PDF, CSV, Excel (.xls, .xlsx), OFX/QFX, QIF, CAMT.053 (XML) e MT940. La prima volta che usi un file PDF, CSV o Excel, confermi quali colonne sono data, descrizione e importo.</string>
     <string name="import_choose_file">Scegli il file</string>
     <string name="import_private">Il file viene letto solo sul telefono. Niente viene inviato.</string>
-    <string name="import_not_recognised">File non letto. Usa un file CSV, Excel, OFX, QIF, CAMT.053 o MT940 scaricato dalla tua banca.</string>
+    <string name="import_not_recognised">File non letto. Usa un file PDF, CSV, Excel, OFX, QIF, CAMT.053 o MT940 scaricato dalla tua banca.</string>
+    <string name="pdf_scan">In questo PDF non c\'è testo da leggere: probabilmente è una scansione o una foto. Scarica dalla banca il PDF originale, oppure il file CSV o Excel.</string>
+    <string name="pdf_no_lines">In questo PDF non ho trovato righe con una data e un importo. Se la banca lo offre, usa il file CSV o Excel.</string>
+    <string name="pdf_password_title">Questo PDF è protetto</string>
+    <string name="pdf_password_text">Scrivi la password che ti ha dato la banca per aprirlo. Serve solo adesso e non viene salvata.</string>
+    <string name="pdf_password_label">Password del PDF</string>
+    <string name="pdf_password_wrong">Password sbagliata</string>
+    <string name="pdf_password_open">Apri</string>
+    <string name="pdf_unexplained">Le righe lette dal PDF non tornano con i suoi saldi (differenza %1$s): confrontale con il PDF, potrebbe mancarne una.</string>
     <string name="import_file_kind">File %1$s</string>
     <string name="import_change_columns">Colonne</string>
     <string name="import_columns_title">Colonne del file</string>
@@ -947,7 +955,7 @@
     <string name="guide_summary_body">• Riepilogo mensile (dalla Home tocca «Questo mese», oppure Impostazioni → Esporta): entrate, uscite, categorie e movimenti del mese.\n• «Esporta in Excel» (Impostazioni → Esporta): crea un file con tutti i movimenti, da aprire sul computer.</string>
 
     <string name="guide_import_title">Importare l\'estratto conto della banca</string>
-    <string name="guide_import_body">1. Scarica dal sito o dall\'app della tua banca il file dei movimenti (CSV, Excel, OFX, QIF, CAMT.053 o MT940).\n2. Impostazioni → Importa estratto conto → «Scegli il file».\n3. La prima volta che usi un file CSV o Excel, conferma quali colonne sono data, descrizione e importo: l\'app le indovina e tu controlli l\'anteprima. Poi se lo ricorda.\n4. Scegli in quale conto vanno.\n5. Controlla le righe: quelle arancioni chiedono una decisione. Tocca una riga per cambiarla: la stessa scelta va alle righe simili.\n6. Tocca «Importa». Le righe ancora da decidere vanno in «Da gestire».\nLe righe già importate vengono saltate e i trasferimenti tra i tuoi conti riconosciuti. Il file viene letto solo sul telefono.</string>
+    <string name="guide_import_body">1. Scarica dal sito o dall\'app della tua banca il file dei movimenti (PDF, CSV, Excel, OFX, QIF, CAMT.053 o MT940).\n2. Impostazioni → Importa estratto conto → «Scegli il file».\n3. La prima volta che usi un file PDF, CSV o Excel, conferma quali colonne sono data, descrizione e importo: l\'app le indovina e tu controlli l\'anteprima. Poi se lo ricorda.\n4. Scegli in quale conto vanno.\n5. Controlla le righe: quelle arancioni chiedono una decisione. Tocca una riga per cambiarla: la stessa scelta va alle righe simili.\n6. Tocca «Importa». Le righe ancora da decidere vanno in «Da gestire».\nLe righe già importate vengono saltate e i trasferimenti tra i tuoi conti riconosciuti. Il file viene letto solo sul telefono.</string>
     <string name="guide_inbox_title">Da gestire</string>
     <string name="guide_inbox_body">Il punto di domanda in Home diventa arancione quando qualcosa aspetta una tua decisione: righe dell\'estratto conto senza categoria, possibili doppioni, saldi da controllare.\n• Apri «Da gestire» e decidi riga per riga, oppure scartala.\n• Quando è grigio non c\'è niente da fare.</string>
 
@@ -1009,7 +1017,7 @@
         <item quantity="other">Aggiungi le %1$d righe mancanti</item>
     </plurals>
     <string name="guide_check_title">Trovare le spese dimenticate (controllo con l\'estratto conto)</string>
-    <string name="guide_check_body">1. Scarica l\'estratto conto dal sito o dall\'app della banca.\n2. Impostazioni → Importa → «Controlla con l\'estratto conto» e scegli il file.\n3. Scegli il conto: l\'app mette a confronto il saldo della banca con il suo e ti mostra le righe che mancano.\n4. «Aggiungi le righe mancanti» le porta nella solita revisione (categorie), poi le salva.\n5. Le voci «solo nell\'app» sono da controllare: magari doppie o sul conto sbagliato.</string>
+    <string name="guide_check_body">1. Scarica l\'estratto conto dal sito o dall\'app della banca: va bene anche il PDF (non una scansione o una foto).\n2. Impostazioni → Importa → «Controlla con l\'estratto conto» e scegli il file.\n3. Scegli il conto: l\'app mette a confronto il saldo della banca con il suo e ti mostra le righe che mancano.\n4. «Aggiungi le righe mancanti» le porta nella solita revisione (categorie), poi le salva.\n5. Le voci «solo nell\'app» sono da controllare: magari doppie o sul conto sbagliato.</string>
     <string name="keypad_delete">Cancella (tieni premuto: tutto)</string>
     <string name="keypad_done">Fatto</string>
     <string name="show_main_equivalent">Mostra l\'equivalente in %1$s</string>

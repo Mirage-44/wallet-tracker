@@ -68,6 +68,7 @@ All the details are in [PRIVACY.md](PRIVACY.md).
 Download the statement file from your bank's website or app and open it in Wallet Tracker:
 
 - **CSV** (any separator) and **Excel** (.xls, .xlsx): the app guesses which column holds the date, the description and the amount; you confirm once and it remembers that layout.
+- **PDF** statements: the app finds the dates, descriptions and amounts on the page (you confirm the columns once, the same way) and compares them with the balances printed in the PDF. PDFs locked with a password work too; scans and photos don't.
 - Standard bank formats: **OFX/QFX**, **QIF**, **CAMT.053** (ISO 20022 XML) and **MT940**.
 
 <img src="docs/screenshots/import-columns.png" width="200" alt="Import: file columns">

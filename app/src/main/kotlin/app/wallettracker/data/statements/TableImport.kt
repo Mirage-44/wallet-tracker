@@ -59,6 +59,8 @@ data class StatementTable(
     val guess: ColumnMapping,
     /** The file's layout (its column names): the next file with the same layout reuses the confirmed columns. */
     val signature: String,
+    /** The currency written around the amounts, when no column says it (PDF). */
+    val currency: String? = null,
 ) {
     val columns: Int = rows.maxOfOrNull { it.size } ?: 0
     val dataRows: List<List<Any?>> get() = rows.drop(header + 1)
@@ -87,8 +89,8 @@ object TableImport {
             "descricao", "historico", "libelle", "verwendungszweck", "buchungstext", "omschrijving", "controparte", "counterparty", "name", "nome",
         ),
         Role.AMOUNT to listOf("importo", "amount", "valor", "importe", "montant", "betrag", "bedrag", "ammontare", "totale"),
-        Role.CREDIT to listOf("entrate", "accrediti", "avere", "credit", "credito", "entrada", "entradas", "money in", "paid in", "deposit", "income", "haben", "credits"),
-        Role.DEBIT to listOf("uscite", "addebiti", "dare", "debit", "debito", "saida", "saidas", "money out", "paid out", "withdrawal", "soll", "debits"),
+        Role.CREDIT to listOf("entrate", "accrediti", "avere", "credit", "credito", "entrada", "entradas", "money in", "paid in", "deposit", "income", "haben", "credits", "incoming", "abono"),
+        Role.DEBIT to listOf("uscite", "addebiti", "dare", "debit", "debito", "saida", "saidas", "money out", "paid out", "withdrawal", "soll", "debits", "outgoing", "cargo"),
         Role.CURRENCY to listOf("currency", "divisa", "moneda", "moeda", "wahrung", "devise", "ccy", "valuta"),
         Role.BALANCE to listOf("saldo", "balance", "running balance", "solde", "kontostand"),
         Role.REF to listOf("id", "transaction id", "reference", "riferimento", "ref", "referencia"),
@@ -118,7 +120,7 @@ object TableImport {
         return StatementTable(rows, format, header, guess(rows, header), signature)
     }
 
-    private fun score(role: Role, name: String): Int {
+    internal fun score(role: Role, name: String): Int {
         if (name.isEmpty()) return 0
         val words = Regex("[a-z]+").findAll(name).map { it.value }.toSet()
         // "Data valuta" / "Value date" is a second date, not the currency (nor the main date).
@@ -233,7 +235,7 @@ object TableImport {
         val withBalance = lines.filter { it.balanceAfter != null }
         val newestFirst = lines.size < 2 || lines.first().date >= lines.last().date
         val balanceColumn = (if (newestFirst) withBalance.firstOrNull() else withBalance.lastOrNull())?.balanceAfter
-        val currency = lines.map { it.currency }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+        val currency = lines.map { it.currency }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: t.currency
         return Statement(
             "tab:" + Values.key(t.signature), t.format, lines,
             openingBalance = labelled(openingLabels), closingBalance = labelled(closingLabels) ?: balanceColumn, currency = currency,

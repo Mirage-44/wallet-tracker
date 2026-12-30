@@ -38,7 +38,7 @@ Copy `app/src/main/res/values/strings.xml` to `values-<language>/strings.xml` (f
 
 ## Bank formats
 
-The import reads CSV/Excel tables (guessing the columns) and the standard OFX, QIF, CAMT.053 and MT940 formats. To improve the guessing for your language or bank, see `TableImport.kt` (column names) and `ImportPlanner.kt` (transfer words, category keywords), and add a test with made-up data to `StatementParseTest.kt`.
+The import reads CSV/Excel tables and PDF statements (guessing the columns) and the standard OFX, QIF, CAMT.053 and MT940 formats. To improve the guessing for your language or bank, see `TableImport.kt` (column names), `PdfTable.kt` (PDF layouts) and `ImportPlanner.kt` (transfer words, category keywords), and add a test with made-up data to `StatementParseTest.kt` or `PdfStatementTest.kt`.
 
 ## License
 
