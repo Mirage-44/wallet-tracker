@@ -180,13 +180,13 @@ fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onOpenInbox: () -> Unit, 
             Surface(tonalElevation = 3.dp) {
                 Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
                     if (later > 0) {
-                        Text(stringResource(R.string.import_later, later), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(androidx.compose.ui.res.pluralStringResource(R.plurals.import_later_n, later, later), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(8.dp))
                     }
                     Button(
                         onClick = {
-                            saving = true
-                            scope.launch {
+                            if (!saving) scope.launch {
+                                saving = true
                                 result = vm.applyImport()
                                 saving = false
                             }
@@ -195,7 +195,7 @@ fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onOpenInbox: () -> Unit, 
                         modifier = Modifier.fillMaxWidth().height(56.dp), shape = WShape.button,
                     ) {
                         if (saving) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
-                        else Text(stringResource(R.string.import_button, ready), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        else Text(androidx.compose.ui.res.pluralStringResource(R.plurals.import_button_n, ready, ready), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -264,9 +264,9 @@ fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onOpenInbox: () -> Unit, 
                     val p = s.plan
                     Text(
                         listOfNotNull(
-                            stringResource(R.string.import_count_lines, s.lines.size),
-                            p.alreadyImported.takeIf { it > 0 }?.let { stringResource(R.string.import_count_already, it) },
-                            p.alreadyRecorded.takeIf { it > 0 }?.let { stringResource(R.string.import_count_recorded, it) },
+                            androidx.compose.ui.res.pluralStringResource(R.plurals.import_count_lines_n, s.lines.size, s.lines.size),
+                            p.alreadyImported.takeIf { it > 0 }?.let { androidx.compose.ui.res.pluralStringResource(R.plurals.import_count_already_n, it, it) },
+                            p.alreadyRecorded.takeIf { it > 0 }?.let { androidx.compose.ui.res.pluralStringResource(R.plurals.import_count_recorded_n, it, it) },
                             p.pendingAtBank.takeIf { it > 0 }?.let { stringResource(R.string.import_count_pending, it) },
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium,
@@ -275,7 +275,7 @@ fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onOpenInbox: () -> Unit, 
                     if (account != null && s.lines.any { it.history }) {
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            stringResource(R.string.import_history_note, Dates.short(account.balanceDate), account.name),
+                            app.wallettracker.ui.elide(stringResource(R.string.import_history_note, Dates.short(account.balanceDate), account.name)),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -310,7 +310,7 @@ fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onOpenInbox: () -> Unit, 
             ) { kind, cat, sub, counter, note ->
                 val others = vm.decideImportLine(ref, kind, cat, sub, counter, note)
                 editing = null
-                if (others > 0) scope.launch { snackbar.showSnackbar(ctx.getString(R.string.import_applied_similar, others)) }
+                if (others > 0) scope.launch { snackbar.showSnackbar(ctx.resources.getQuantityString(R.plurals.import_applied_similar_n, others, others)) }
             }
         }
     }
@@ -323,9 +323,9 @@ fun ImportScreen(vm: AppViewModel, onBack: () -> Unit, onOpenInbox: () -> Unit, 
             title = { Text(stringResource(R.string.import_done_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.import_done_imported, r.imported))
-                    if (r.toInbox > 0) Text(stringResource(R.string.import_done_inbox, r.toInbox))
-                    if (r.historyLines > 0) Text(stringResource(R.string.import_done_history, r.historyLines))
+                    Text(androidx.compose.ui.res.pluralStringResource(R.plurals.import_done_imported_n, r.imported, r.imported))
+                    if (r.toInbox > 0) Text(androidx.compose.ui.res.pluralStringResource(R.plurals.import_done_inbox_n, r.toInbox, r.toInbox))
+                    if (r.historyLines > 0) Text(androidx.compose.ui.res.pluralStringResource(R.plurals.import_done_history_n, r.historyLines, r.historyLines))
                     if (r.balanceMismatch) Text(stringResource(R.string.import_done_mismatch), color = MaterialTheme.colorScheme.error)
                 }
             },
@@ -369,6 +369,12 @@ internal fun PdfPasswordDialog(wrong: Boolean, busy: Boolean, onDismiss: () -> U
  */
 @Composable
 internal fun PdfUnexplained(st: app.wallettracker.data.statements.Statement, currency: String) {
+    // The file has the movements of several accounts: only one can be compared or imported at a time.
+    if (st.accountsInFile > 1) Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Warning, null, Modifier.size(18.dp), tint = Color(0xFFFF8C00))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.import_several_accounts, st.accountsInFile), style = MaterialTheme.typography.bodySmall)
+    }
     val off = st.unexplained?.takeIf { st.format == "PDF" && it != 0L } ?: return
     Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.Warning, null, Modifier.size(18.dp), tint = Color(0xFFFF8C00))
@@ -444,8 +450,10 @@ private fun ImportLineCard(
 
 /** "Spesa › Trasporti › 🚕 Uber", "Trasferimento interno → Carta", or what's missing (warn = true). */
 private fun proposalText(l: ImportLine, data: AppData, ctx: android.content.Context): Pair<String, Boolean> {
+    if (l.foreign) return ctx.getString(R.string.import_other_currency) to true
     if (l.kind == TxKind.TRANSFER) {
         val other = l.counterAccountId?.let { data.accountById[it]?.name } ?: return ctx.getString(R.string.import_need_account) to true
+        if (ImportPlanner.needsAttention(l.copy(duplicateOf = null), data)) return ctx.getString(R.string.recurring_no_rate) to true
         val arrow = if (l.line.amount < 0) "→" else "←"
         return "${kindLabel(ctx, TxKind.TRANSFER)} $arrow $other" to false
     }
@@ -540,6 +548,7 @@ private fun LineEditorSheet(
 @Composable
 fun InboxScreen(vm: AppViewModel, onBack: () -> Unit) {
     val data by vm.data.collectAsState()
+    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var handling by remember { mutableStateOf<InboxItem?>(null) }
     val items = data.inboxOpen
@@ -585,9 +594,11 @@ fun InboxScreen(vm: AppViewModel, onBack: () -> Unit) {
             val line = ImportLine(
                 ref = item.importRef ?: "inbox-${item.id}", line = StatementLine(item.date, item.amount, currency, item.description),
                 kind = kind, categoryId = cat, subcategoryId = sub, counterAccountId = counter, fee = item.fee, note = note,
-                suggestion = Suggestion.NONE, duplicateOf = null, history = false,
+                suggestion = Suggestion.NONE, duplicateOf = null, history = false, accountCurrency = currency,
             )
-            scope.launch { vm.resolveInboxLine(item, ImportPlanner.toTxn(line, accountId, data.knownShops)) }
+            // To an account in another currency with no exchange rate yet: it stays here, and the user is told what's missing.
+            if (kind == TxKind.TRANSFER && counter != null && ImportPlanner.needsAttention(line, data)) android.widget.Toast.makeText(ctx, ctx.getString(R.string.recurring_no_rate), android.widget.Toast.LENGTH_LONG).show()
+            else scope.launch { vm.resolveInboxLine(item, ImportPlanner.toTxn(line, accountId, data.knownShops, data)) }
             handling = null
         }
     }
@@ -634,8 +645,10 @@ private fun InboxLineCard(item: InboxItem, data: AppData, onHandle: () -> Unit, 
 @Composable
 private fun BalanceCard(item: InboxItem, data: AppData, onAlign: () -> Unit, onIgnore: () -> Unit) {
     val acc = item.accountId?.let { data.accountById[it] } ?: return
-    val current = Calc.balances(data)[acc.id] ?: 0L
+    // Both on the statement's last day: today's balance also has what happened since.
+    val current = if (item.date > 0) app.wallettracker.domain.StatementCheck.balanceAt(data, acc.id, item.date) else Calc.balances(data)[acc.id] ?: 0L
     SectionCard {
+        if (item.date > 0) Text(Dates.short(item.date), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(stringResource(R.string.inbox_balance_title, acc.name), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Row {

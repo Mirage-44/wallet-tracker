@@ -8,7 +8,7 @@ Everything you enter (accounts, entries, categories, budgets, goals, people, cre
 
 - **Android backup is turned off** for this app (`allowBackup="false"` and data-extraction rules that exclude everything): nothing is copied to Google Drive or moved by a phone-to-phone transfer.
 - **Your own backups** are files the app writes only when you ask (or automatically, to a folder *you* choose). Where they go, and who you share them with, is up to you. They are plain JSON files, not encrypted: keep them somewhere safe.
-- **Excel exports** and **imported bank statements** are handled the same way: read or written on the phone, only at your request. Bank files are read and then forgotten; only the entries you confirm are saved.
+- **Excel exports** and **imported bank statements** are handled the same way: read or written on the phone, only at your request. Bank files are read and then forgotten; the app saves the entries you confirm and, so that the same line isn't proposed again next month, the lines you set aside (date, amount and description). They stay on your phone and in your own backups, like everything else.
 
 ## What the app sends over the internet
 
@@ -26,7 +26,7 @@ The requests carry a generic browser identifier ("Mozilla/5.0"), no cookies and 
 **Crypto prices** (only if you have a crypto account, and only for coins whose price you didn't type yourself) are downloaded **only through Tor (Orbot)**, never directly, when you tap "Update prices" on the crypto account, "Update rates from the internet", or with the automatic rate updates. If Orbot isn't running, nothing is sent. Each request goes over its own Tor circuit. No address or wallet is ever looked up.
 
 - Every price download starts with **the same request for everyone**: the public euro prices of the 500 biggest coins. It doesn't reveal which coins or how many you hold. The answer also refreshes the list of coins the app suggests when you add one.
-- Only a coin you chose that is **not** among those 500 (one found with "Search online") is asked for **by name**, in one small extra request with just the coins that need it.
+- Only a coin you chose that is **not** among those 500 (for example one found with "Search online", or one that dropped out of the 500) is asked for **by name**, in one small extra request with just the coins that need it.
 - **"Search online"** (when adding a coin the app doesn't know) sends only the text you typed, through Tor, and only when you tap it. The suggestions while you type come from a list built into the app, with no internet.
 
 | What | From |
@@ -53,7 +53,7 @@ Contacts are never read: when you pick someone from your phone's contacts, Andro
 
 ## Security features
 
-- Optional app lock with PIN and fingerprint; it locks again whenever you leave the app.
+- Optional app lock with PIN and fingerprint; it locks again whenever you leave the app, and after five wrong PINs each new try has to wait longer.
 - The app's screen is hidden in the recent-apps view and can't be screenshotted (can be changed in Settings).
 - Amounts can be hidden with one tap, and hidden at every start.
 

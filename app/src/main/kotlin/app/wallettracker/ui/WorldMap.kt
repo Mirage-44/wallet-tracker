@@ -611,7 +611,8 @@ private fun DrawScope.drawPins(
             val lay = measurer.measure(g.spots[0].spend.city, TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = bubbleFg))
             val w = lay.size.width + 16 * density
             val bh = lay.size.height + 8 * density
-            val top = Offset((p.x - w / 2).coerceIn(4 * density, size.width - w - 4 * density), p.y - hh - bh - 8 * density)
+            // A name wider than the map (long name, big text) starts at the left edge.
+            val top = Offset((p.x - w / 2).coerceIn(4 * density, maxOf(4 * density, size.width - w - 4 * density)), p.y - hh - bh - 8 * density)
             drawRoundRect(bubbleBg, topLeft = top, size = Size(w, bh), cornerRadius = CornerRadius(bh / 2, bh / 2))
             drawText(lay, topLeft = Offset(top.x + 8 * density, top.y + 4 * density), drawStyle = Fill)
         }

@@ -45,7 +45,15 @@ object Reminders {
         am.cancel(pi)
         if (!prefs.remindersOn.value && !prefs.debtAlerts.value) return
         // Not to the second (no special permission needed); Android may delay it by a few minutes.
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextTime(System.currentTimeMillis(), prefs.reminderTime.value), pi)
+        val now = System.currentTimeMillis()
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, if (missedToday(now, prefs.reminderTime.value, prefs.lastReminderCheck)) now + 60_000 else nextTime(now, prefs.reminderTime.value), pi)
+    }
+
+    /** Today's time has passed and today wasn't looked at: the phone was off, or the app was opened just before a late alarm. */
+    fun missedToday(now: Long, minutes: Int, lastCheck: Long, zone: ZoneId = ZoneId.systemDefault()): Boolean {
+        val nowZ = Instant.ofEpochMilli(now).atZone(zone)
+        // 0 = never looked at yet (the app was just installed or updated): from tomorrow on.
+        return lastCheck != 0L && lastCheck < nowZ.toLocalDate().toEpochDay() && nowZ.hour * 60 + nowZ.minute >= minutes
     }
 
     /** The next moment at [minutes] after midnight: today if still ahead, otherwise tomorrow. */
@@ -66,6 +74,7 @@ object Reminders {
 
     /** The alarm went off: recurring entries due, and credits/debts past their due date (each at most once a day). */
     fun remindNow(context: Context, prefs: Prefs, data: AppData) {
+        prefs.lastReminderCheck = LocalDate.now().toEpochDay()
         remindRecurring(context, prefs, data)
         remindDebts(context, prefs, data)
     }

@@ -157,20 +157,20 @@ fun MonthlySummaryScreen(vm: AppViewModel, onBack: () -> Unit, onOpenTx: (Long) 
                         val lines = buildList {
                             if (io.income > 0) {
                                 val rate = (io.net * 100.0 / io.income).roundToInt()
-                                val text = if (rate >= 0) ctx.getString(R.string.saved_share, rate) else ctx.getString(R.string.overspent_share, -rate)
+                                val text = app.wallettracker.ui.elide(if (rate >= 0) ctx.getString(R.string.saved_share, rate) else ctx.getString(R.string.overspent_share, -rate))
                                 add(text to (if (rate >= 0) extra.income else extra.expense))
                             }
                             if (ioPrev.spending > 0) {
                                 val diff = ((io.spending - ioPrev.spending) * 100.0 / ioPrev.spending).roundToInt()
                                 val text = when {
-                                    diff > 0 -> ctx.getString(R.string.spent_more, diff)
-                                    diff < 0 -> ctx.getString(R.string.spent_less, -diff)
+                                    diff > 0 -> app.wallettracker.ui.elide(ctx.getString(R.string.spent_more, diff))
+                                    diff < 0 -> app.wallettracker.ui.elide(ctx.getString(R.string.spent_less, -diff))
                                     else -> ctx.getString(R.string.spent_same)
                                 }
                                 add(text to (if (diff > 0) extra.expense else extra.income))
                             }
                             add(ctx.getString(R.string.avg_day_spending, formatMoney(io.spending / days.coerceAtLeast(1), main, privacy)) to Color.Unspecified)
-                            add(ctx.getString(R.string.entries_in_month, inMonth.size) to Color.Unspecified)
+                            add(ctx.resources.getQuantityString(R.plurals.entries_in_month_n, inMonth.size, inMonth.size) to Color.Unspecified)
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             lines.forEach { (text, color) ->
@@ -238,7 +238,7 @@ fun MonthlySummaryScreen(vm: AppViewModel, onBack: () -> Unit, onOpenTx: (Long) 
                             SectionTitle(stringResource(R.string.budget))
                             Spacer(Modifier.height(12.dp))
                             budgets.forEach { u ->
-                                val label = u.budget.categoryId?.let { data.categoryById[it]?.displayName(ctx) } ?: stringResource(R.string.budget_total)
+                                val label = budgetLabel(ctx, data, u.budget)
                                 val p by animateFloatAsState(u.ratio.coerceIn(0f, 1f), tween(800), label = "b")
                                 Column(Modifier.padding(bottom = 12.dp)) {
                                     Row {

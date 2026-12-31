@@ -196,6 +196,8 @@ fun OnboardingScreen(vm: AppViewModel) {
         showErrors = false
         if (stepIndex > 0) stepIndex--
     }
+    // The phone's Back goes one step back, like the arrow (it left the setup, and everything typed was lost).
+    androidx.activity.compose.BackHandler(enabled = stepIndex > 0) { back() }
 
     Box(Modifier.fillMaxSize().imePadding()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -779,13 +781,13 @@ private fun ReadyStep(s: SetupState) {
         }
     }
     val lines = buildList {
-        add(Icons.Rounded.Repeat to if (s.hasRecurring == true && s.recurring.isNotEmpty()) ctx.getString(R.string.sum_recurring, s.recurring.size) else ctx.getString(R.string.sum_no_recurring))
+        add(Icons.Rounded.Repeat to if (s.hasRecurring == true && s.recurring.isNotEmpty()) (s.recurring.size).let { n -> ctx.resources.getQuantityString(R.plurals.sum_recurring_n, n, n) } else ctx.getString(R.string.sum_no_recurring))
         val b = s.budgets()
         add(
             Icons.Rounded.TrackChanges to when {
                 b.isEmpty() -> ctx.getString(R.string.sum_no_budget)
                 b.size == 1 && b[0].categoryId == null -> ctx.getString(R.string.sum_budget_total, formatMoney(b[0].amount, s.mainCurrency, false))
-                else -> ctx.getString(R.string.sum_budget_categories, b.size)
+                else -> (b.size).let { n -> ctx.resources.getQuantityString(R.plurals.sum_budget_categories_n, n, n) }
             }
         )
         add(Icons.Rounded.Lock to ctx.getString(if (s.wantLock == true) R.string.sum_lock_on else R.string.sum_lock_off))

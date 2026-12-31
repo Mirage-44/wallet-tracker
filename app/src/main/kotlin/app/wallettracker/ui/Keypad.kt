@@ -77,6 +77,7 @@ import app.wallettracker.R
 import app.wallettracker.ui.theme.WShape
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 
@@ -93,6 +94,13 @@ fun decimalSeparator(locale: Locale = Locale.getDefault()): Char = DecimalFormat
 
 /** "12.5" or "12,5" → the app language's separator, so an amount never shows both. */
 fun oneSeparator(text: String): String { val s = decimalSeparator(); return text.replace('.', s).replace(',', s) }
+
+/** Amounts typed per account or category (id → text), kept when the phone is turned or Android closes the app in the background. */
+val textsSaver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateMap<Long, String>, Any>(
+    // The 0 in front: an empty list isn't saved at all, and what was just removed would come back.
+    save = { m -> listOf<Any>(0L) + m.entries.flatMap { listOf(it.key, it.value) } },
+    restore = { l -> androidx.compose.runtime.mutableStateMapOf<Long, String>().apply { l.drop(1).chunked(2).forEach { (k, v) -> put(k as Long, v as String) } } },
+)
 
 /** The field the pad is typing into. */
 class KeypadTarget(
@@ -189,9 +197,15 @@ private fun KeypadPanel(state: KeypadState, target: KeypadTarget, modifier: Modi
     }
     BackHandler(enabled = active) { focus.clearFocus(); state.close() }
 
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     fun push(newExpr: String) {
         typing.expr = newExpr
         target.onText(newExpr)
+        // The field may refuse it (over the limit, too many digits): two frames later, go on from what it really shows.
+        scope.launch {
+            repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+            if (typing.expr == newExpr && target.text() != newExpr) typing.expr = target.text()
+        }
     }
     fun press(k: String) {
         if (!active) return
@@ -214,7 +228,7 @@ private fun KeypadPanel(state: KeypadState, target: KeypadTarget, modifier: Modi
         }
     }
 
-    // Like the GrapheneOS keyboard (the user's wish, 7 Dec 2026): the NUMBERS are the biggest keys, with big
+    // Like a phone's own number keyboard (the user's wish, 7 Dec 2026): the NUMBERS are the biggest keys, with big
     // figures and small gaps; delete and ✓ share a narrow column on the right, each about one digit key in size.
     //   1 2 3 ⌫
     //   4 5 6 ⌫

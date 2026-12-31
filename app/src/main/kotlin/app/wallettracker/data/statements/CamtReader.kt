@@ -10,6 +10,7 @@ import javax.xml.parsers.DocumentBuilderFactory
  */
 object CamtReader {
     fun read(bytes: ByteArray): Statement {
+        require(!Values.tooDeep(bytes)) { "too deep" }
         val factory = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
             isExpandEntityReferences = false
@@ -18,7 +19,11 @@ object CamtReader {
             runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
         }
         val root = factory.newDocumentBuilder().parse(ByteArrayInputStream(bytes)).documentElement
-        val statements = all(root, "Stmt") + all(root, "Rpt")
+        // A file with more than one account: the first one with movements (they can't be put on one account of the app).
+        val every = (all(root, "Stmt") + all(root, "Rpt")).map { it to (it.text("Acct", "Id", "IBAN") ?: it.text("Acct", "Id", "Othr", "Id")) }
+        val chosen = (every.firstOrNull { (s, id) -> id != null && s.kids("Ntry").isNotEmpty() } ?: every.firstOrNull())?.second
+        val statements = every.filter { (_, id) -> id == null || id == chosen }.map { it.first }
+        val reversals = HashSet<Int>()
         var account = ""
         var currency: String? = null
         var opening: Long? = null
@@ -36,8 +41,8 @@ object CamtReader {
                 }
             }
             st.kids("Ntry").forEach { e ->
+                // Of a reversal (<RvslInd>), <CdtDbtInd> says which way the money went this time.
                 val amount = e.signedAmount() ?: return@forEach
-                val reversed = e.text("RvslInd").equals("true", true)
                 val date = listOf(e.text("BookgDt", "Dt"), e.text("BookgDt", "DtTm"), e.text("ValDt", "Dt"), e.text("ValDt", "DtTm"))
                     .firstNotNullOfOrNull { d -> d?.let { StatementDates.parse(it.take(10), "ymd") } } ?: return@forEach
                 val status = e.text("Sts", "Cd") ?: e.text("Sts")
@@ -52,14 +57,18 @@ object CamtReader {
                 val parts = listOfNotNull(party, remittance, extra).filter { it.isNotBlank() }
                 val description = parts.filterIndexed { i, p -> parts.withIndex().none { (j, o) -> j != i && o.length > p.length && o.contains(p, true) } }.distinct().joinToString(" · ")
                 val ref = e.text("AcctSvcrRef") ?: e.text("NtryRef") ?: tx?.text("Refs", "AcctSvcrRef") ?: tx?.text("Refs", "EndToEndId")?.takeIf { !it.equals("NOTPROVIDED", true) }
+                if (e.text("RvslInd").equals("true", true)) reversals += lines.size
                 lines += StatementLine(
-                    date = date, amount = if (reversed) -amount else amount, description = description,
+                    date = date, amount = amount, description = description,
                     bankType = e.text("BkTxCd", "Prtry", "Cd") ?: e.text("BkTxCd", "Domn", "Fmly", "SubFmlyCd").orEmpty(),
                     pending = status == "PDNG" || status == "INFO", ref = ref,
                 )
             }
         }
-        return Statement("camt:" + Values.key(account), "CAMT.053", lines, opening, closing, currency)
+        val st = Statement("camt:" + Values.key(account), "CAMT.053", lines, opening, closing, currency, accountsInFile = maxOf(1, every.mapNotNull { it.second }.distinct().size))
+        // Some banks leave there the way of the payment that was reversed: then the balances only add up with the opposite.
+        if (reversals.isEmpty() || (st.unexplained ?: 0L) == 0L) return st
+        return st.copy(lines = lines.mapIndexed { i, l -> if (i in reversals) l.copy(amount = -l.amount) else l }).takeIf { it.unexplained == 0L } ?: st
     }
 
     private fun Element.kids(name: String): List<Element> {

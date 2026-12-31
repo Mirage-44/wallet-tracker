@@ -47,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,19 +83,23 @@ fun RecurringEditor(
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit,
     subcategories: List<Subcategory> = emptyList(),
+    /** Is there an exchange rate between these two currencies? A transfer between them needs one. */
+    canConvert: (String, String) -> Boolean = { _, _ -> true },
 ) {
     val ctx = LocalContext.current
-    var kind by remember { mutableStateOf(initial?.kind ?: TxKind.EXPENSE) }
-    var name by remember { mutableStateOf(initial?.note ?: "") }
-    var amountText by remember { mutableStateOf(initial?.let { Money.toInput(it.amount) } ?: "") }
-    var categoryId by remember { mutableStateOf(initial?.categoryId) }
-    var subcategoryId by remember { mutableStateOf(initial?.subcategoryId) }
-    var accountId by remember { mutableStateOf(initial?.accountId ?: accounts.firstOrNull()?.id) }
-    var toAccountId by remember { mutableStateOf(initial?.toAccountId) }
-    var feeText by remember { mutableStateOf(initial?.let { Money.toInput(it.fee) } ?: "") }
-    var frequency by remember { mutableStateOf(initial?.frequency ?: Frequency.MONTHLY) }
-    var start by remember { mutableLongStateOf(initial?.nextDate ?: LocalDate.now().toEpochDay()) }
-    var active by remember { mutableStateOf(initial?.active ?: true) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var kind by rememberSaveable { mutableStateOf(initial?.kind ?: TxKind.EXPENSE) }
+    var name by rememberSaveable { mutableStateOf(initial?.note ?: "") }
+    var amountText by rememberSaveable { mutableStateOf(initial?.let { Money.toInput(it.amount) } ?: "") }
+    var categoryId by rememberSaveable { mutableStateOf(initial?.categoryId) }
+    var subcategoryId by rememberSaveable { mutableStateOf(initial?.subcategoryId) }
+    var accountId by rememberSaveable { mutableStateOf(initial?.accountId ?: accounts.firstOrNull()?.id) }
+    var toAccountId by rememberSaveable { mutableStateOf(initial?.toAccountId) }
+    var feeText by rememberSaveable { mutableStateOf(initial?.let { Money.toInput(it.fee) } ?: "") }
+    var frequency by rememberSaveable { mutableStateOf(initial?.frequency ?: Frequency.MONTHLY) }
+    var start by rememberSaveable { mutableLongStateOf(initial?.nextDate ?: LocalDate.now().toEpochDay()) }
+    val openedNext by rememberSaveable { mutableStateOf(initial?.nextDate) }
+    var active by rememberSaveable { mutableStateOf(initial?.active ?: true) }
     var pickDate by remember { mutableStateOf(false) }
     var showErrors by remember { mutableStateOf(false) }
 
@@ -108,7 +113,9 @@ fun RecurringEditor(
         kind != TxKind.TRANSFER && categoryId == null -> R.string.err_category
         kind != TxKind.TRANSFER && subsHere.isNotEmpty() && subsHere.none { it.id == subcategoryId } -> R.string.subcategory_required
         accountId == null -> R.string.err_account
-        kind == TxKind.TRANSFER && (toAccountId == null || toAccountId == accountId) -> R.string.err_transfer_same
+        kind == TxKind.TRANSFER && toAccountId == null -> R.string.err_transfer_accounts
+        kind == TxKind.TRANSFER && toAccountId == accountId -> R.string.err_transfer_same
+        active && kind == TxKind.TRANSFER && accounts.find { it.id == toAccountId }?.currency?.let { it != currency && !canConvert(currency, it) } == true -> R.string.recurring_no_rate
         else -> null
     }
 
@@ -117,8 +124,11 @@ fun RecurringEditor(
             showErrors = true
             return
         }
-        // Changing the date restarts the schedule from that date.
-        val startChanged = initial == null || start != initial.nextDate || frequency != initial.frequency
+        // Changing the date restarts the schedule from that date. Compared with the date the page was opened with: the
+        // entry may have been added meanwhile (page left open past midnight), and [initial] is already on the next one.
+        val dateChanged = initial == null || start != openedNext
+        val startChanged = dateChanged || frequency != initial!!.frequency
+        val from = if (dateChanged) start else initial!!.nextDate
         onSave(
             Recurring(
                 id = initial?.id ?: 0, kind = kind, amount = amount,
@@ -126,8 +136,8 @@ fun RecurringEditor(
                 accountId = accountId, toAccountId = if (kind == TxKind.TRANSFER) toAccountId else null,
                 fee = if (kind == TxKind.TRANSFER) Money.parse(feeText) ?: 0L else 0L,
                 note = name.trim(), frequency = frequency,
-                startDate = if (startChanged) start else initial!!.startDate,
-                nextDate = start, active = active,
+                startDate = if (startChanged) from else initial!!.startDate,
+                nextDate = from, active = active,
                 subcategoryId = if (kind == TxKind.TRANSFER) null else subcategoryId?.takeIf { s -> subsHere.any { it.id == s } },
             )
         )
@@ -140,7 +150,7 @@ fun RecurringEditor(
                     navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, stringResource(R.string.close)) } },
                     title = { Text(stringResource(if (initial == null) R.string.new_recurring else R.string.edit_recurring)) },
                     actions = {
-                        if (onDelete != null) IconButton(onClick = onDelete) { Icon(Icons.Rounded.Delete, stringResource(R.string.delete)) }
+                        if (onDelete != null) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Rounded.Delete, stringResource(R.string.delete)) }
                     },
                 )
             },
@@ -192,7 +202,7 @@ fun RecurringEditor(
                         subcategoryId = s
                     }
                 }
-                Label(stringResource(if (kind == TxKind.TRANSFER) R.string.from_account else if (kind == TxKind.INCOME) R.string.to_account else R.string.paid_with))
+                Label(stringResource(if (kind == TxKind.TRANSFER) R.string.from_account else if (kind == TxKind.INCOME) R.string.income_to_title else R.string.paid_with))
                 AccountChoice(accounts, accountId) { accountId = it }
                 if (kind == TxKind.TRANSFER) {
                     Label(stringResource(R.string.to_account))
@@ -237,6 +247,16 @@ fun RecurringEditor(
             }
         }
     } }
+
+    if (confirmDelete && onDelete != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.recurring_delete_title)) },
+            text = { Text(stringResource(R.string.recurring_delete_text)) },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
 
     if (pickDate) {
         val state = rememberDatePickerState(initialSelectedDateMillis = start * 86_400_000L)

@@ -53,6 +53,8 @@ data class Statement(
     val currency: String? = null,
     /** The day the closing balance is about, when the file says it; null = the day of its last line. */
     val asOf: Long? = null,
+    /** How many accounts the file has: only the first one with movements is read (they can't go on one account of the app). */
+    val accountsInFile: Int = 1,
 ) {
     /**
      * How far the lines are from the change between the two balances printed in the file: 0 = every line was read;
@@ -75,11 +77,22 @@ sealed interface StatementFile {
  */
 object BankStatements {
 
-    /** [password]: for a PDF locked by the bank. Throws [PdfProblem] when a PDF can't be read. */
-    fun read(fileName: String, bytes: ByteArray, password: String = ""): StatementFile {
+    /**
+     * [password]: for a PDF locked by the bank. Throws [PdfProblem] when a PDF can't be read, another exception for a
+     * file that is no statement or is damaged (also one made to fill the memory: never an Error, which would close the app).
+     */
+    fun read(fileName: String, bytes: ByteArray, password: String = ""): StatementFile = try {
+        open(bytes, password)
+    } catch (e: OutOfMemoryError) {
+        throw IllegalStateException("too big")
+    } catch (e: StackOverflowError) {
+        throw IllegalStateException("too deep")
+    }
+
+    private fun open(bytes: ByteArray, password: String): StatementFile {
         if (isPdf(bytes)) return StatementFile.Table(PdfTable.read(bytes, password))
         if (bytes.size > 8 && bytes[0] == 0xD0.toByte() && bytes[1] == 0xCF.toByte()) return StatementFile.Table(TableImport.table(XlsReader.read(bytes), "Excel"))
-        if (bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()) return StatementFile.Table(TableImport.table(XlsxReader.read(bytes), "Excel"))
+        if (bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()) return StatementFile.Table(movements(XlsxReader.sheets(bytes)))
         val text = Values.decode(bytes)
         val head = text.take(6000)
         val start = text.trimStart()
@@ -88,8 +101,22 @@ object BankStatements {
             head.contains("camt.05", true) || head.contains("BkToCstmrStmt") || head.contains("BkToCstmrAcctRpt") -> StatementFile.Ready(Values.foldFees(CamtReader.read(bytes)))
             Regex("(?m)^:20:").containsMatchIn(head) && text.contains(":61:") -> StatementFile.Ready(Values.foldFees(Mt940Reader.read(text)))
             start.startsWith("!Type", true) || start.startsWith("!Account", true) || start.startsWith("!Option", true) -> StatementFile.Ready(Values.foldFees(QifReader.read(text)))
-            else -> StatementFile.Table(TableImport.table(CsvReader.read(text), "CSV"))
+            // A photo or a web page isn't a table; but one with a column of days is, whatever else it has inside.
+            else -> TableImport.table(CsvReader.read(text), "CSV").let { t ->
+                require(t.guess.date >= 0 || !Values.binary(head) && !markup.containsMatchIn(start.take(200))) { "not a table" }
+                StatementFile.Table(t)
+            }
         }
+    }
+
+    /** A page of a website, also when it's called ".xls": its tags aren't columns. */
+    private val markup = Regex("^<(!doctype|html|head|body|table|meta|style|\\?xml)", RegexOption.IGNORE_CASE)
+
+    /** The first sheet, unless it has no dates at all (a summary) and another one has the movements. */
+    private fun movements(sheets: Sequence<List<List<Any?>>>): StatementTable {
+        val first = TableImport.table(sheets.first(), "Excel")
+        if (first.rows.any { r -> r.any { c -> StatementDates.formats.any { StatementDates.parse(c, it) != null } } }) return first
+        return sheets.drop(1).mapNotNull { runCatching { TableImport.table(it, "Excel") }.getOrNull() }.firstOrNull { it.guess.complete } ?: first
     }
 
     /** "%PDF-" near the start (some programs put a few bytes before it). */
@@ -110,6 +137,21 @@ internal object Values {
         } catch (e: CharacterCodingException) {
             String(bytes, Charset.forName("windows-1252"))
         }
+    }
+
+    /** A photo, a song…: a text file has almost no control characters. */
+    fun binary(s: String): Boolean = s.count { it < ' ' && it != '\t' && it != '\n' && it != '\r' } * 100 > s.length
+
+    /** Tags inside tags inside tags…: no statement is that deep, and reading such a file would run out of room. */
+    fun tooDeep(xml: ByteArray): Boolean {
+        if (xml.size > 1 && (xml[0] == 0.toByte() || xml[1] == 0.toByte() || xml[0] == 0xFF.toByte() || xml[0] == 0xFE.toByte())) return false // two bytes per letter
+        var depth = 0
+        for (i in 0 until xml.size - 1) {
+            if (xml[i] == '<'.code.toByte()) when (xml[i + 1].toInt()) { '/'.code -> depth--; '!'.code, '?'.code -> Unit; else -> depth++ }
+            else if (xml[i] == '/'.code.toByte() && xml[i + 1] == '>'.code.toByte()) depth--
+            if (depth > 500) return true
+        }
+        return false
     }
 
     /** Lower case, no accents, trimmed: for comparing names written in any language. */
@@ -137,13 +179,16 @@ internal object Values {
     }
 
     private fun parseNumber(raw: String, decimalComma: Boolean?): Double? {
-        var s = raw.trim().replace('−', '-')
+        // Every dash is a minus: banks print the typographic ones too.
+        var s = raw.trim().replace(dashes, "-")
         if (s.isEmpty()) return null
         // Dates and times are not amounts.
         if (s.contains('/') || s.contains(':') || Regex("^\\d{1,4}[.\\-]\\d{1,2}[.\\-]\\d{1,4}$").matches(s)) return null
         var negative = false
-        if (s.startsWith("(") && s.endsWith(")")) { negative = true; s = s.substring(1, s.length - 1) }
-        val debitMark = Regex("(?i)(^|[^a-z])(dr|db|debit)([^a-z]|$)").containsMatchIn(s)
+        // "(12.50)", also with the currency outside: "(12,50) €".
+        if (inBrackets.matches(s)) { negative = true; s = s.replace(Regex("[()\\-]"), "") }
+        val mark = markAfter.find(s)?.also { s = s.substring(0, it.range.last) }?.groupValues?.get(1)
+        val debitMark = mark == "D" || Regex("(?i)(^|[^a-z])(dr|db|debit)([^a-z]|$)").containsMatchIn(s)
         // Letters are allowed only as a currency or a debit/credit mark around the number.
         val noMarks = s.replace(Regex("(?i)R\\$|zł|kč|\\b([a-z]{3}|kr|ft|lei|lv|dr|db|cr|debit|credit)\\b"), "")
         if (Regex("\\p{L}").containsMatchIn(noMarks)) return null
@@ -169,6 +214,11 @@ internal object Values {
         val signed = if (negative) -d else d
         return if (debitMark && signed > 0) -signed else signed
     }
+
+    private val dashes = Regex("[\\u00AD\\u2010-\\u2015\\u2212\\uFE63\\uFF0D]")
+    private val inBrackets = Regex("^[^0-9()]*\\([^()]*[0-9][^()]*\\)[^0-9()]*$")
+    /** "12,50 D", "12,50 C": debit or credit. */
+    private val markAfter = Regex("[.,][0-9]{2} ?([DC])$")
 
     /** Does a column write decimals with a comma ("12,50") or a dot ("12.50")? null = can't tell. */
     fun decimalComma(values: List<Any?>): Boolean? {
@@ -252,7 +302,12 @@ object StatementDates {
 
     /** A date cell in the given format; Excel's own date numbers are understood whatever the format. */
     fun parse(v: Any?, format: String): Long? {
-        if (v is Double) return if (v in 20_000.0..80_000.0) Values.excelDay(v) else null
+        if (v is Double) return when {
+            v in 20_000.0..80_000.0 -> Values.excelDay(v)
+            // 20261120 as a number.
+            format == "compact" && v in 19_000_101.0..29_991_231.0 && v % 1.0 == 0.0 -> parse(v.toLong().toString(), format)
+            else -> null
+        }
         val s = Values.plain((v as? String) ?: v?.toString() ?: return null)
         if (s.isEmpty()) return null
         // The date must start the cell ("20/11/2026 14:30" yes; "Card payment of 20/11" no: that's a description).
@@ -275,15 +330,26 @@ object StatementDates {
 
     /**
      * The format that reads the most values of a column (ties: day first, unless the phone is set to the US);
-     * null when no format reads at least 60% of them.
+     * null when no format reads at least 60% of them. [all]: the whole column, looked at when its first days could all be months.
      */
-    fun detect(values: List<Any?>, monthFirst: Boolean = Locale.getDefault().country == "US"): String? {
+    fun detect(values: List<Any?>, monthFirst: Boolean = Locale.getDefault().country == "US", all: List<Any?> = values): String? {
         val sample = values.filter { it != null && (it !is String || it.isNotBlank()) }.take(60)
         if (sample.isEmpty()) return null
         // Dates written with dots (20.11.2026) are never month-first.
         val dotted = sample.any { it is String && Regex("^\\s*\\d{1,2}\\.\\d{1,2}\\.\\d{2,4}").containsMatchIn(it) }
         val order = if (monthFirst && !dotted) listOf("mdy", "dmy", "ymd", "text", "compact") else formats
-        val best = order.map { f -> f to sample.count { parse(it, f) != null } }.maxByOrNull { it.second } ?: return null
-        return best.first.takeIf { best.second >= sample.size * 0.6 }
+        val counts = order.map { f -> f to sample.count { parse(it, f) != null } }
+        val best = counts.maxByOrNull { it.second } ?: return null
+        if (best.second < sample.size * 0.6) return null
+        // Every day so far is 12 or less, so it could be the month: the rest of the column tells.
+        val twin = if (best.first == "dmy") "mdy" else if (best.first == "mdy") "dmy" else return best.first
+        return if (counts.first { it.first == twin }.second < best.second) best.first else fitting(all, best.first)
+    }
+
+    /** [format], unless it's day/month taken for month/day (or the other way round) and leaves out dates the other one reads. */
+    fun fitting(values: List<Any?>, format: String): String {
+        val twin = when (format) { "dmy" -> "mdy"; "mdy" -> "dmy"; else -> return format }
+        if (values.none { parse(it, format) == null && parse(it, twin) != null }) return format
+        return if (values.count { parse(it, twin) != null } > values.count { parse(it, format) != null }) twin else format
     }
 }

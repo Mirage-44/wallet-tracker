@@ -48,6 +48,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import app.wallettracker.ui.LocalScreenGrab
 import app.wallettracker.ui.ScreenTransition
 import androidx.compose.animation.EnterTransition
@@ -74,6 +76,8 @@ class MainActivity : ComponentActivity() {
         // The square button shows the app *live*, so the saved-picture switch above isn't enough:
         // a secure window is shown blank there (and can't be screenshotted). Set before anything is drawn.
         applySecure(vm.hideInRecents.value)
+        // Only Android's icon starts the app: extras from another app must not choose a page (the navigation reads them).
+        intent?.replaceExtras(null as Bundle?)
         @Suppress("DEPRECATION")
         ContextCompat.registerReceiver(this, systemButtons, IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS), ContextCompat.RECEIVER_EXPORTED)
         normalSoftInput = window.attributes.softInputMode
@@ -130,6 +134,11 @@ class MainActivity : ComponentActivity() {
             }
             LaunchedEffect(target, privacy) {
                 if (target == shownTheme && privacy == shownPrivacy) return@LaunchedEffect
+                if (vm.hideAtOnce) {
+                    vm.hideAtOnce = false
+                    shownPrivacy = privacy
+                    if (target == shownTheme) return@LaunchedEffect
+                }
                 val themeChanged = target != shownTheme
                 val shot = grab()
                 if (shot != null) {
@@ -144,7 +153,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            WalletTheme(styleOf(shownTheme), shownPrivacy) {
+            WalletTheme(styleOf(shownTheme), shownPrivacy || (privacy && vm.hideAtOnce)) {
                 val rowLayout = vm.rowTitle.collectAsState().value to vm.rowSubtitle.collectAsState().value
                 val categorySort = vm.categorySort.collectAsState().value to vm::setCategorySort
                 val showMain = vm.showMainEquivalent.collectAsState().value
@@ -161,6 +170,12 @@ class MainActivity : ComponentActivity() {
                             },
                         ) {
                             Box {
+                                // While locked, everything below is kept (a half-typed entry too) but not placed on the screen:
+                                // no tap, no screen reader and no keyboard can reach it.
+                                Box(Modifier.then(if (lockedNow) Modifier.clearAndSetSemantics {} else Modifier).layout { measurable, constraints ->
+                                    val p = measurable.measure(constraints)
+                                    layout(p.width, p.height) { if (!lockedNow) p.place(0, 0) }
+                                }) {
                                 // The app's own number pad docks under the screens when an amount is typed.
                                 app.wallettracker.ui.KeypadHost {
                                     Crossfade(onboarded, label = "root") { done ->
@@ -175,10 +190,11 @@ class MainActivity : ComponentActivity() {
                                 AnimatedVisibility(celebration != null, enter = fadeIn(tween(220)), exit = fadeOut(tween(320))) {
                                     shownCelebration?.let { DoneScreen(it, onClose = vm::dismissCelebration) }
                                 }
+                                }
                                 // The lock appears instantly (no fade-in, which let amounts show through for a moment).
                                 AnimatedVisibility(onboarded && locked, enter = EnterTransition.None, exit = fadeOut()) {
                                     // Fingerprint asked only once the app is really in front (not while in recent apps).
-                                    LockScreen(vm.pinLength, biometric, vm::checkPin, vm::unlock, active = inFront.value)
+                                    LockScreen(vm.pinLength, biometric, vm::checkPin, vm::unlock, active = inFront.value, pinWait = vm::pinWait)
                                 }
                             }
                         }

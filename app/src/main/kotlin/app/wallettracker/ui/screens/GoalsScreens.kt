@@ -157,7 +157,7 @@ fun GoalCard(g: Goal, p: GoalProgress, data: AppData, onClick: () -> Unit, onAdd
                 Text(
                     when {
                         account != null -> stringResource(R.string.goal_from_account, account.name)
-                        g.deadline != null -> stringResource(R.string.goal_by_date, Dates.short(g.deadline))
+                        g.deadline != null -> app.wallettracker.ui.elide(stringResource(R.string.goal_by_date, Dates.short(g.deadline)))
                         else -> stringResource(R.string.goal_by_hand)
                     },
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -245,8 +245,9 @@ private fun AmountInput(text: String, onChange: (String) -> Unit, symbol: String
 @Composable
 fun GoalEditScreen(vm: AppViewModel, goalId: Long, onClose: () -> Unit) {
     val data by vm.data.collectAsState()
-    val existing = remember { data.goals.firstOrNull { it.id == goalId } }
-    val accounts = data.accounts.filter { !it.archived }
+    val existing = remember(data.loaded) { data.goals.firstOrNull { it.id == goalId } }
+    // The account it already uses too, even archived: otherwise the goal couldn't be saved any more.
+    val accounts = data.accounts.filter { !it.archived || it.id == existing?.accountId }
 
     var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
     var targetText by rememberSaveable { mutableStateOf(existing?.target?.let { Money.toInput(it) } ?: "") }
@@ -266,8 +267,11 @@ fun GoalEditScreen(vm: AppViewModel, goalId: Long, onClose: () -> Unit) {
     val shownCurrency = if (byAccount && account != null) account.currency else currency
     val ok = name.isNotBlank() && target != null && target > 0 && (!byAccount || account != null)
 
+    var done by remember { mutableStateOf(false) }
     fun save() {
         if (!ok) { showErrors = true; return }
+        if (done || (goalId != 0L && existing == null)) return // tapped twice, or the data isn't there yet
+        done = true
         vm.saveGoal(
             Goal(
                 id = existing?.id ?: 0, name = name.trim(), target = target ?: 0, currency = shownCurrency,

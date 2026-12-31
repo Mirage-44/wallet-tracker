@@ -57,6 +57,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -127,13 +128,18 @@ private fun SubScaffold(title: String, onBack: () -> Unit, fab: @Composable () -
 
 // ---------------------------------------------------------------- currencies
 
+/** Rates being typed (currency → text), kept when the phone is turned. */
+private val ratesSaver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateMap<String, String>, String>(
+    save = { m -> listOf("") + m.entries.flatMap { listOf(it.key, it.value) } }, restore = { l -> mutableStateMapOf<String, String>().apply { l.drop(1).chunked(2).forEach { (k, v) -> put(k, v) } } },
+)
+
 @Composable
 fun CurrenciesScreen(vm: AppViewModel, onBack: () -> Unit) {
     val data by vm.data.collectAsState()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val savedMsg = stringResource(R.string.rates_saved)
-    val texts = remember(data.rates, data.mainCurrency) {
+    val texts = rememberSaveable(data.rates, data.mainCurrency, saver = ratesSaver) {
         mutableStateMapOf<String, String>().apply { data.rates.values.forEach { put(it.currency, rateToInput(it.perMain)) } }
     }
     val added = remember { mutableStateListOf<String>() }
@@ -239,7 +245,7 @@ fun CurrenciesScreen(vm: AppViewModel, onBack: () -> Unit) {
             }
             Text(
                 stringResource(R.string.rates_auto_hint) +
-                    (if (lastOnline > 0) "\n" + stringResource(R.string.rates_last_update, Dates.short(lastOnline / 86_400_000L)) else ""),
+                    (if (lastOnline > 0) "\n" + stringResource(R.string.rates_last_update, Dates.short(app.wallettracker.ui.dayOf(lastOnline))) else ""),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             list.forEach { cur ->
@@ -257,7 +263,7 @@ fun CurrenciesScreen(vm: AppViewModel, onBack: () -> Unit) {
                     RateField(data.mainCurrency, cur, texts[cur] ?: "", isError = parseRate(texts[cur] ?: "") == null) { texts[cur] = it }
                     data.rates[cur]?.updatedAt?.takeIf { it > 0 }?.let {
                         Text(
-                            stringResource(R.string.rate_updated, Dates.short(it / 86_400_000L)),
+                            app.wallettracker.ui.elide(stringResource(R.string.rate_updated, Dates.short(app.wallettracker.ui.dayOf(it)))),
                             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -317,8 +323,9 @@ fun changeMainTextRes(data: AppData, newMain: String): Int =
 fun RecurringScreen(vm: AppViewModel, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val data by vm.data.collectAsState()
-    var editing by remember { mutableStateOf<Recurring?>(null) }
-    var creating by remember { mutableStateOf(false) }
+    var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val editing = data.recurring.firstOrNull { it.id == editingId }
+    var creating by rememberSaveable { mutableStateOf(false) }
     val extra = LocalExtraColors.current
 
     SubScaffold(
@@ -347,7 +354,7 @@ fun RecurringScreen(vm: AppViewModel, onBack: () -> Unit) {
                     Modifier
                         .fillMaxWidth()
                         .clip(WShape.field)
-                        .clickable { editing = r }
+                        .clickable { editingId = r.id }
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                         .alpha(if (r.active) 1f else 0.5f),
                     verticalAlignment = Alignment.CenterVertically,
@@ -375,7 +382,7 @@ fun RecurringScreen(vm: AppViewModel, onBack: () -> Unit) {
         }
     }
 
-    if (creating || editing != null) {
+    if ((creating || editing != null) && app.wallettracker.ui.unlockedOnce(vm.locked.collectAsState().value)) {
         val r = editing
         RecurringEditor(
             initial = r,
@@ -384,14 +391,15 @@ fun RecurringScreen(vm: AppViewModel, onBack: () -> Unit) {
             onSave = {
                 vm.saveRecurring(it)
                 creating = false
-                editing = null
+                editingId = null
             },
-            onDelete = r?.let { { vm.deleteRecurring(it.id); editing = null } },
+            onDelete = r?.let { { vm.deleteRecurring(it.id); editingId = null } },
             onDismiss = {
                 creating = false
-                editing = null
+                editingId = null
             },
             subcategories = data.subcategories,
+            canConvert = { from, to -> data.fx.convertOrNull(100, from, to) != null },
         )
     }
 }
@@ -405,29 +413,29 @@ fun BudgetScreen(vm: AppViewModel, onBack: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val savedMsg = stringResource(R.string.budget_saved)
-    val monthExpenses = remember(data) {
-        val p = app.wallettracker.domain.Period(app.wallettracker.domain.PeriodType.MONTH)
-        data.transactions.filter { p.contains(it.date) && it.kind == TxKind.EXPENSE }
+    // The same sums as on Home (a divided bill counts in each of its categories), as if everything had a budget.
+    val today = app.wallettracker.ui.rememberToday()
+    val used = remember(data, today) {
+        Calc.budgetUse(data.copy(budgets = listOf(Budget(null, 1)) + data.categories.map { Budget(it.id, 1) } + data.subcategories.map { Budget(it.categoryId, 1, it.id) }))
     }
-    val spentByCat = remember(monthExpenses) { monthExpenses.groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { Calc.spendingMain(data, it) } } }
-    val spentBySub = remember(monthExpenses) {
-        monthExpenses.filter { it.subcategoryId != null }.groupBy { it.subcategoryId!! }.mapValues { (_, l) -> l.sumOf { Calc.spendingMain(data, it) } }
-    }
-    val totalSpent = remember(data) { Calc.inOut(data, data.transactions.filter { app.wallettracker.domain.Period(app.wallettracker.domain.PeriodType.MONTH).contains(it.date) }).spending }
-    var total by remember(data.budgets) { mutableStateOf(data.budgets.find { it.categoryId == null }?.let { Money.toInput(it.amount) } ?: "") }
-    val perCat = remember(data.budgets) {
+    val spentByCat = remember(used) { used.filter { it.budget.categoryId != null && it.budget.subcategoryId == null }.associate { it.budget.categoryId!! to it.spent } }
+    val spentBySub = remember(used) { used.filter { it.budget.subcategoryId != null }.associate { it.budget.subcategoryId!! to it.spent } }
+    val totalSpent = used.first { it.budget.categoryId == null }.spent
+    var total by rememberSaveable(data.budgets) { mutableStateOf(data.budgets.find { it.categoryId == null }?.let { Money.toInput(it.amount) } ?: "") }
+    val perCat = rememberSaveable(data.budgets, saver = app.wallettracker.ui.textsSaver) {
         mutableStateMapOf<Long, String>().apply {
             data.budgets.filter { it.categoryId != null && it.subcategoryId == null }.forEach { put(it.categoryId!!, Money.toInput(it.amount)) }
         }
     }
     // Budgets can be per category, per sub-category, or both (the user's choice).
-    val perSub = remember(data.budgets) {
+    val perSub = rememberSaveable(data.budgets, saver = app.wallettracker.ui.textsSaver) {
         mutableStateMapOf<Long, String>().apply { data.budgets.filter { it.subcategoryId != null }.forEach { put(it.subcategoryId!!, Money.toInput(it.amount)) } }
     }
     val expanded = remember(data.budgets) {
         mutableStateMapOf<Long, Boolean>().apply { data.budgets.mapNotNull { b -> b.subcategoryId?.let { b.categoryId } }.forEach { put(it, true) } }
     }
-    val cats = data.categories.filter { it.kind == CategoryKind.EXPENSE && !it.archived }
+    // An archived category that still has a budget too: otherwise its budget could never be removed.
+    val cats = data.categories.filter { c -> c.kind == CategoryKind.EXPENSE && (!c.archived || data.budgets.any { it.categoryId == c.id }) }
     val sym = Money.symbol(data.mainCurrency)
 
     SubScaffold(stringResource(R.string.budget), onBack, snackbar = snackbar) { pad ->

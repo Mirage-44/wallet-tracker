@@ -323,7 +323,7 @@ fun CountryPickerSheet(data: AppData, current: String, onDismiss: () -> Unit, on
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(
                 value = query, onValueChange = { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = WShape.field,
-                placeholder = { Text(stringResource(R.string.search_hint)) }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                placeholder = { Text(stringResource(R.string.search_countries)) }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
             )
             Spacer(Modifier.height(6.dp))
             LazyColumn {
@@ -363,15 +363,22 @@ fun CountryPickerSheet(data: AppData, current: String, onDismiss: () -> Unit, on
 @Composable
 fun StoreField(data: AppData, store: String, categoryId: Long?, subcategoryId: Long?, onChange: (String) -> Unit, onPicked: (String) -> Unit = {}) {
     val hits = remember(data, store, categoryId, subcategoryId) { Suggest.places(data, store, categoryId, subcategoryId, limit = 5, minChars = 3) }
+    // Typed in full, exactly as before: same as picking it. Only once the typing stops: on the way to "Bar Sole Mare"
+    // the store "Bar Sole" must not put its city in.
+    var typed by remember { mutableStateOf<String?>(null) }
+    val current by androidx.compose.runtime.rememberUpdatedState(store)
+    LaunchedEffect(typed) {
+        val v = typed?.trim() ?: return@LaunchedEffect
+        if (v.isEmpty()) return@LaunchedEffect
+        kotlinx.coroutines.delay(400)
+        if (current.trim() == v && data.transactions.any { it.place.isNotBlank() && it.place.trim().equals(v, ignoreCase = true) }) onPicked(v)
+        typed = null
+    }
     SuggestField(
         text = store,
-        onText = { v ->
-            onChange(v)
-            // Typed in full, exactly as before: same as picking it.
-            if (data.transactions.any { it.place.isNotBlank() && it.place.trim().equals(v.trim(), ignoreCase = true) }) onPicked(v.trim())
-        },
+        onText = { v -> onChange(v); typed = v },
         options = hits,
-        onPick = { p -> onChange(p); onPicked(p) },
+        onPick = { p -> typed = null; onChange(p); onPicked(p) },
         startPicked = store.isNotBlank(),
         field = { mod, change ->
             val clear: @Composable () -> Unit = { if (store.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Rounded.Close, stringResource(R.string.clear)) } }

@@ -55,9 +55,9 @@ fun xlsxLabels(ctx: Context, data: app.wallettracker.data.AppData): app.wallettr
         sheetMonths = ctx.getString(R.string.xlsx_sheet_months),
         entryHeaders = listOf(
             ctx.getString(R.string.date), ctx.getString(R.string.type), ctx.getString(R.string.category),
-            ctx.getString(R.string.subcategory), ctx.getString(R.string.note), ctx.getString(R.string.place_store),
+            ctx.getString(R.string.subcategory), ctx.getString(R.string.note_label), ctx.getString(R.string.place_store),
             ctx.getString(R.string.place_city), ctx.getString(R.string.place_country), ctx.getString(R.string.trip_label),
-            ctx.getString(R.string.xlsx_account), ctx.getString(R.string.via), ctx.getString(R.string.xlsx_to_account), ctx.getString(R.string.amount),
+            ctx.getString(R.string.xlsx_account), ctx.getString(R.string.online_shop), ctx.getString(R.string.xlsx_to_account), ctx.getString(R.string.amount),
             ctx.getString(R.string.currency), ctx.getString(R.string.xlsx_amount_main, main), ctx.getString(R.string.fee),
             ctx.getString(R.string.split), ctx.getString(R.string.parts_title), ctx.getString(R.string.xlsx_recurring),
         ),
@@ -141,26 +141,27 @@ fun rememberBackupActions(
                 // No message here: the "everything is in order" screen with the tick says it.
                 imported()
             } else {
-                message(ctx.getString(R.string.backup_import_failed, error))
+                message(ctx.getString(R.string.backup_import_failed, ctx.getString(error)))
             }
         }
     }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) {
+        if (uri != null) scope.launch {
             val ok = runCatching {
-                ctx.contentResolver.openOutputStream(uri)!!.use { it.write(vm.exportBackup().toByteArray()) }
+                val bytes = vm.exportBackup().toByteArray()
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) } }
             }.isSuccess
             message(ctx.getString(if (ok) R.string.backup_exported else R.string.backup_export_failed))
         }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            val text = runCatching {
-                ctx.contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() }
-            }.getOrNull()
+        if (uri != null) scope.launch {
+            val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { ctx.contentResolver.openInputStream(uri)!!.use { AppViewModel.readUpTo(it, AppViewModel.MAX_BACKUP) }?.toString(Charsets.UTF_8) }.getOrNull()
+            }
             when {
-                text == null -> message(ctx.getString(R.string.backup_import_failed, "?"))
+                text == null -> message(ctx.getString(R.string.backup_import_failed, ctx.getString(R.string.backup_err_unreadable)))
                 confirmImport -> pending = text
                 else -> runImport(text)
             }

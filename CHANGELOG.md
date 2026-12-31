@@ -1,5 +1,40 @@
 # Changelog
 
+## 2.7.2
+
+A big check-up of the whole app. **If you use the app lock, please update.**
+
+**App lock and safety**
+- **The app lock is stronger**: while the PIN page shows, nothing of the app behind it can be reached. After five wrong PINs each new try has to wait, and the PIN is stored in a safer way (yours keeps working).
+- The app locks again when you come back after minutes from a file picker, a call or a message. "Hide amounts on opening" now works at every opening.
+- A damaged backup or bank file gives a clear message instead of closing the app, and can't leave it in a state where it doesn't start any more.
+- In a backup folder that already holds a backup from another installation, that file is kept aside instead of being replaced.
+
+**Amounts**
+- **Transfers between accounts in different currencies** made by a recurring entry or a bank import are converted (100 € arrive as the right amount in the other currency, not as 100).
+- **Net per currency**: a loss in one currency was shown with a plus sign.
+- The same month adds up to the same total on every page, to the cent; a divided bill counts in each of its categories in Settings → Budget too; a sub-category's budget shows its own name.
+- A credit or debt repaid in another currency closes, and stays closed when the exchange rate changes. Repaying proposes the right amount in the account's currency.
+- A card's foreign-payment fee no longer stays on when you switch to cash or another account.
+- Correcting an old transfer no longer brings back its old exchange rate. A new main currency converts the budgets too.
+- Switching a paused recurring entry back on no longer adds all the missed ones.
+
+**Bank statements**
+- Two identical withdrawals on the same day are both kept. Importing last month's statement no longer warns about a wrong balance, and "Align with the bank" keeps what happened since.
+- PDF amounts like "-R$ 20,00", balance rows inside a table, amounts whose direction is in another column, bank references that repeat, reversals in CAMT.053 files, several date formats and statements printed later are read correctly.
+- Separate columns for money in and money out in more languages, and lines not booked yet, are recognised. If a file holds several accounts, the app says that only one is read.
+- Ordinary card payments are no longer taken for cash withdrawals, and an expense no longer disappears because a similar transfer exists.
+- The check finds a forgotten weekly payment, and no longer says a line was "set aside" when it wasn't.
+
+**Less to lose, less to repeat**
+- A double tap on "Save" saves once and goes back one page. Turning the phone, or Android closing the app in the background, no longer loses split amounts, trip limits, coins, budgets or a recurring entry being typed.
+- Entries hidden by a search are no longer deleted together with the selected ones. Deleting a recurring entry asks first.
+- Home shows the new month right away on the 1st, and the Home tab always leads to Home.
+- An entry's details show the person and the credit or debt it repays.
+- Long amounts get smaller instead of losing their last digits.
+- Many texts corrected, in Italian and English.
+- No database change: your data and backups stay exactly as before.
+
 ## 2.7.1
 
 - **The statement check now explains the whole difference**: "Where the difference comes from" splits it into pieces that always add up to the cent: lines missing in the app, the same movement with a different amount, entries that are only in the app, last days' entries that may not be at the bank yet, and amounts the bank already counts without listing them.

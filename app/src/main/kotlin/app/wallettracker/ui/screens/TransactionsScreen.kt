@@ -165,6 +165,8 @@ fun TransactionsScreen(vm: AppViewModel, onAdd: () -> Unit, onOpenTx: (Long) -> 
     val selected = remember { mutableStateListOf<Long>() }
     var confirmDelete by remember { mutableStateOf(false) }
     val stopSelecting = { selecting = false; selected.clear() }
+    // Only what's in the list can be deleted: an entry hidden by a search or a filter leaves the selection.
+    androidx.compose.runtime.LaunchedEffect(filtered) { if (selected.isNotEmpty()) { val shown = filtered.mapTo(HashSet()) { it.id }; selected.removeAll { it !in shown } } }
     androidx.activity.compose.BackHandler(enabled = selecting, onBack = stopSelecting)
     val radius = app.wallettracker.ui.theme.LocalWalletStyle.current.radius
     val entryScale by vm.entryScale.collectAsState()
@@ -186,7 +188,7 @@ fun TransactionsScreen(vm: AppViewModel, onAdd: () -> Unit, onOpenTx: (Long) -> 
                 if (isSelecting) {
                     TopAppBar(
                         navigationIcon = { IconButton(onClick = stopSelecting) { Icon(Icons.Rounded.Close, stringResource(R.string.close)) } },
-                        title = { Text(stringResource(R.string.selected_count, selected.size), fontWeight = FontWeight.SemiBold) },
+                        title = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.selected_count_n, selected.size, selected.size), fontWeight = FontWeight.SemiBold) },
                         actions = {
                             val all = filtered.isNotEmpty() && selected.size == filtered.size
                             TextButton(onClick = {
@@ -269,7 +271,7 @@ fun TransactionsScreen(vm: AppViewModel, onAdd: () -> Unit, onOpenTx: (Long) -> 
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         Text(
-                            stringResource(R.string.entries_count, filtered.size),
+                            androidx.compose.ui.res.pluralStringResource(R.plurals.entries_count_n, filtered.size, filtered.size),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -361,7 +363,7 @@ fun TransactionsScreen(vm: AppViewModel, onAdd: () -> Unit, onOpenTx: (Long) -> 
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.delete_entries_title, selected.size)) },
+            title = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.delete_entries_title_n, selected.size, selected.size)) },
             text = {
                 val fees = selected.any { id -> data.linkedTo[id].orEmpty().any { it.link == app.wallettracker.data.LinkKind.FEE && it.id !in selected } }
                 Text(stringResource(R.string.delete_entries_text) + if (fees) "\n\n" + stringResource(R.string.delete_with_fees) else "")
@@ -438,8 +440,8 @@ private fun linkFilterLabel(l: app.wallettracker.domain.LinkFilter): Int = when 
 
 /** "Tutti", or the chosen names ("Cibo, Trasporti +2"). */
 @Composable
-private fun summaryOf(chosen: List<String>): String = when {
-    chosen.isEmpty() -> stringResource(R.string.filter_all)
+private fun summaryOf(chosen: List<String>, feminine: Boolean = false): String = when {
+    chosen.isEmpty() -> stringResource(if (feminine) R.string.filter_all_f else R.string.filter_all)
     chosen.size <= 2 -> chosen.joinToString(", ")
     else -> chosen.take(2).joinToString(", ") + " +${chosen.size - 2}"
 }
@@ -540,12 +542,12 @@ internal fun FilterContent(data: AppData, filter: TxFilter, onChange: (TxFilter)
                 }
                 HorizontalDivider()
                 androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(stringResource(R.string.from_date, filter.from?.let { Dates.short(it) } ?: "…")) },
+                    text = { Text(app.wallettracker.ui.elide(stringResource(R.string.from_date, filter.from?.let { Dates.short(it) } ?: "…"))) },
                     leadingIcon = { Icon(Icons.Rounded.CalendarMonth, null) },
                     onClick = { close(); onPickDate("from") },
                 )
                 androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(stringResource(R.string.to_date, filter.to?.let { Dates.short(it) } ?: "…")) },
+                    text = { Text(app.wallettracker.ui.elide(stringResource(R.string.to_date, filter.to?.let { Dates.short(it) } ?: "…"))) },
                     leadingIcon = { Icon(Icons.Rounded.CalendarMonth, null) },
                     onClick = { close(); onPickDate("to") },
                 )

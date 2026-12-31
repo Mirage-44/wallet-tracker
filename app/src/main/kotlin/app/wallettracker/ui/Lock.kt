@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -111,14 +112,32 @@ private fun Key(onClick: () -> Unit, content: @Composable () -> Unit) {
 
 /** Full-screen lock shown when the app opens (or comes back after a while). */
 @Composable
-fun LockScreen(pinLength: Int, biometric: Boolean, checkPin: (String) -> Boolean, onUnlock: () -> Unit, active: Boolean = true) {
+fun LockScreen(
+    pinLength: Int, biometric: Boolean, checkPin: (String) -> Boolean, onUnlock: () -> Unit, active: Boolean = true,
+    /** Milliseconds until another PIN can be tried, after too many wrong ones. */
+    pinWait: () -> Long = { 0L },
+) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val shake = remember { Animatable(0f) }
     var entered by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
+    var wait by remember { mutableLongStateOf(pinWait()) }
+    LaunchedEffect(error, active) {
+        wait = pinWait()
+        while (wait > 0) {
+            kotlinx.coroutines.delay(minOf(wait, 500L))
+            wait = pinWait()
+        }
+    }
     val canBio = biometric && remember { Biometrics.available(ctx) }
     val askBio = { ctx.findActivity()?.let { Biometrics.prompt(it, onUnlock) } }
+
+    // Back leaves the app. Without this it reached the page behind the lock: a half-typed entry was gone after unlocking.
+    // (Added a moment later: the one added last gets it, and the pages behind add theirs while they are laid out.)
+    var backReady by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { repeat(2) { androidx.compose.runtime.withFrameNanos { } }; backReady = true }
+    if (backReady) androidx.activity.compose.BackHandler { ctx.findActivity()?.moveTaskToBack(true) }
 
     // Ask for the fingerprint once, when the app is actually in front. (The lock can switch on while
     // the app sits in recent apps; asking then would pop the prompt up over recent apps.)
@@ -144,15 +163,16 @@ fun LockScreen(pinLength: Int, biometric: Boolean, checkPin: (String) -> Boolean
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         Text(
-            stringResource(if (error) R.string.wrong_pin else R.string.enter_pin),
-            color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            if (wait > 0) ((wait + 999) / 1000).let { s -> stringResource(R.string.lock_wait, "%d:%02d".format(s / 60, s % 60)) }
+            else stringResource(if (error) R.string.wrong_pin else R.string.enter_pin),
+            color = if (error || wait > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(24.dp))
         PinDots(pinLength, entered.length, shake)
         Spacer(Modifier.height(40.dp))
         PinPad(
             onDigit = { d ->
-                if (entered.length < pinLength) {
+                if (wait <= 0 && entered.length < pinLength) {
                     entered += d
                     error = false
                     if (entered.length == pinLength) {
@@ -160,6 +180,7 @@ fun LockScreen(pinLength: Int, biometric: Boolean, checkPin: (String) -> Boolean
                         else {
                             error = true
                             entered = ""
+                            wait = pinWait()
                             scope.launch { shakeIt(shake) }
                         }
                     }

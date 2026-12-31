@@ -123,7 +123,7 @@ internal fun PersonBadge(name: String, owesMe: Boolean?, size: androidx.compose.
     val extra = LocalExtraColors.current
     val c = when (owesMe) { true -> extra.income; false -> extra.expense; null -> MaterialTheme.colorScheme.primary }
     Box(Modifier.size(size).clip(CircleShape).background(c.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-        Text(name.trim().take(1).uppercase(), color = c, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+        Text(app.wallettracker.ui.initialOf(name), color = c, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
     }
 }
 
@@ -133,7 +133,7 @@ private fun DueLine(d: Debt) {
     val due = d.dueDate ?: return
     val late = due < LocalDate.now().toEpochDay()
     Text(
-        stringResource(if (late) R.string.debt_overdue_since else R.string.debt_due_by, Dates.short(due)),
+        app.wallettracker.ui.elide(stringResource(if (late) R.string.debt_overdue_since else R.string.debt_due_by, Dates.short(due))),
         style = MaterialTheme.typography.labelMedium,
         color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         fontWeight = if (late) FontWeight.SemiBold else FontWeight.Normal,
@@ -290,7 +290,7 @@ fun DebtsScreen(vm: AppViewModel, onBack: () -> Unit, onEdit: (Long) -> Unit, on
         SettleDialog(
             data, d, onDismiss = { settling = null },
             onIncome = { acc, cents, day -> vm.settleCredit(d, acc, cents, day); settling = null },
-            onExpense = { settling = null; if (d.closed) vm.saveDebt(d.copy(closed = false)); onRepay(d.id) },
+            onExpense = { settling = null; onRepay(d.id) }, // a debt closed by hand opens again when the expense is saved
             onCloseOnly = { vm.saveDebt(d.copy(closed = true)); settling = null },
         )
     }
@@ -414,7 +414,7 @@ private fun PeopleChips(vm: AppViewModel, people: List<Person>, selected: Set<Lo
 fun DebtEditScreen(vm: AppViewModel, debtId: Long, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val data by vm.data.collectAsState()
-    val existing = remember { data.debts.firstOrNull { it.id == debtId } }
+    val existing = remember(data.loaded) { data.debts.firstOrNull { it.id == debtId } }
     var dir by rememberSaveable { mutableStateOf(existing?.direction ?: DebtDirection.OWED_TO_ME) }
     var personId by rememberSaveable { mutableStateOf(existing?.personId) }
     var amountText by rememberSaveable { mutableStateOf(existing?.amount?.let { Money.toInput(it) } ?: "") }
@@ -431,8 +431,11 @@ fun DebtEditScreen(vm: AppViewModel, debtId: Long, onClose: () -> Unit) {
     // Asked the first time a due date is set, so the reminder can show up.
     val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
+    var saved by remember { mutableStateOf(false) }
     fun save() {
         if (!ok) { showErrors = true; return }
+        if (saved || (debtId != 0L && existing == null)) return // tapped twice, or the data isn't there yet
+        saved = true
         vm.saveDebt(
             Debt(
                 id = existing?.id ?: 0, personId = personId!!, direction = dir, amount = amount!!, currency = currency, note = note.trim(),
@@ -492,8 +495,10 @@ fun DebtEditScreen(vm: AppViewModel, debtId: Long, onClose: () -> Unit) {
                 if (paid > 0) Text(stringResource(R.string.debt_paid_of, formatMoney(paid, existing.currency, LocalPrivacy.current), formatMoney(existing.amount, existing.currency, LocalPrivacy.current)))
                 Row(Modifier.fillMaxWidth().clip(WShape.field).clickable { closed = !closed }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.debt_settled_by_hand), style = MaterialTheme.typography.bodyLarge)
-                        Text(stringResource(R.string.debt_settled_by_hand_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        // Settled by entries in another currency: they did it, not the user.
+                        val byEntry = existing.closed && data.transactions.any { it.debtId == debtId && data.currencyOf(it) != existing.currency }
+                        Text(stringResource(if (byEntry) R.string.debt_mark_settled else R.string.debt_settled_by_hand), style = MaterialTheme.typography.bodyLarge)
+                        if (!byEntry) Text(stringResource(R.string.debt_settled_by_hand_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(checked = closed, onCheckedChange = { closed = it })
                 }
@@ -598,11 +603,11 @@ fun PeopleScreen(vm: AppViewModel, onBack: () -> Unit) {
                         }
                         // Contact them with the phone's own apps (only what was filled in).
                         if (p.phone.isNotBlank()) {
-                            IconButton(onClick = { runCatching { vm.allowExternalActivity(); ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${p.phone}"))) } }) { Icon(Icons.Rounded.Call, stringResource(R.string.person_call)) }
-                            IconButton(onClick = { runCatching { vm.allowExternalActivity(); ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${p.phone}"))) } }) { Icon(Icons.Rounded.Sms, stringResource(R.string.person_message)) }
+                            IconButton(onClick = { runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${p.phone}"))) } }) { Icon(Icons.Rounded.Call, stringResource(R.string.person_call)) }
+                            IconButton(onClick = { runCatching { ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${p.phone}"))) } }) { Icon(Icons.Rounded.Sms, stringResource(R.string.person_message)) }
                         }
                         if (p.email.isNotBlank()) {
-                            IconButton(onClick = { runCatching { vm.allowExternalActivity(); ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${p.email}"))) } }) { Icon(Icons.Rounded.Email, stringResource(R.string.person_email)) }
+                            IconButton(onClick = { runCatching { ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${p.email}"))) } }) { Icon(Icons.Rounded.Email, stringResource(R.string.person_email)) }
                         }
                     }
                 }
@@ -635,6 +640,7 @@ fun PersonDialog(vm: AppViewModel, initial: Person?, onDismiss: () -> Unit, onSa
             }
         }
     }
+    var saving by remember { mutableStateOf(false) } // one person, also when tapped twice
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (initial == null) R.string.person_new else R.string.person_edit)) },
@@ -658,7 +664,8 @@ fun PersonDialog(vm: AppViewModel, initial: Person?, onDismiss: () -> Unit, onSa
             }
         },
         confirmButton = {
-            TextButton(enabled = name.isNotBlank(), onClick = {
+            TextButton(enabled = name.isNotBlank() && !saving, onClick = {
+                saving = true
                 scope.launch { onSaved(vm.savePerson(Person(initial?.id ?: 0, name.trim(), phone.trim(), email.trim(), note.trim(), initial?.createdAt ?: 0))) }
             }) { Text(stringResource(R.string.save)) }
         },
@@ -698,8 +705,11 @@ fun SplitDialog(vm: AppViewModel, t: Txn, onDismiss: () -> Unit) {
         val free = chosen.filter { it !in edited }
         val parts = free.size + if (includeMe) 1 else 0
         if (parts == 0) return
-        val each = ((t.amount - fixed).coerceAtLeast(0) + parts / 2) / parts
-        free.forEach { texts[it] = Money.toInput(each) }
+        val pot = (t.amount - fixed).coerceAtLeast(0)
+        // With you in it, you get what's left. Without you the shares must add up to the cent: 20,00 among 3 is 6,67 + 6,67 + 6,66.
+        val each = if (includeMe) (pot + parts / 2) / parts else pot / parts
+        val extraCents = if (includeMe) 0 else pot % parts
+        free.forEachIndexed { i, id -> texts[id] = Money.toInput(each + if (i < extraCents) 1 else 0) }
     }
 
     val shares = chosen.associateWith { Money.parse(texts[it] ?: "") ?: 0L }

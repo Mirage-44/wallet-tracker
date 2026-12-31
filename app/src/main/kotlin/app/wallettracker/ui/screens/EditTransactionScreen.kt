@@ -175,7 +175,7 @@ fun EditTransactionScreen(
     var accountId by rememberSaveable { mutableStateOf<Long?>(null) }
     var toAccountId by rememberSaveable { mutableStateOf<Long?>(null) }
     var split by rememberSaveable { mutableStateOf(false) }
-    val splitTexts = remember { mutableStateMapOf<Long, String>() }
+    val splitTexts = rememberSaveable(saver = app.wallettracker.ui.textsSaver) { mutableStateMapOf<Long, String>() }
     var feeText by rememberSaveable { mutableStateOf("") }
     var receivedText by rememberSaveable { mutableStateOf("") }
     var updateRate by rememberSaveable { mutableStateOf(true) }
@@ -201,7 +201,7 @@ fun EditTransactionScreen(
     var tripTouched by rememberSaveable { mutableStateOf(false) }
     // A bill divided into categories: the first category is the one chosen above, it gets what's left.
     var catSplit by rememberSaveable { mutableStateOf(false) }
-    val partRows = remember { mutableStateListOf<PartRow>() }
+    val partRows = rememberSaveable(saver = partsSaver) { mutableStateListOf<PartRow>() }
     var linkedTo by rememberSaveable { mutableStateOf<Long?>(null) }
     var link by rememberSaveable { mutableStateOf<app.wallettracker.data.LinkKind?>(null) }
     var viaId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -219,33 +219,65 @@ fun EditTransactionScreen(
     var refundAccountId by rememberSaveable { mutableStateOf<Long?>(null) }
     var refundDate by rememberSaveable { mutableStateOf<Long?>(null) } // null = same day as the payment
     var refundNote by rememberSaveable { mutableStateOf("") }
+    /** The fee is the card's own (not typed for this payment): it goes when another account is chosen. */
+    var feeOfCard by rememberSaveable { mutableStateOf(false) }
     // A card with a foreign-payment fee (Settings → Accounts) starts with the fee chosen while travelling:
     // remembered per card, as before (choose "Nessuna" when back home).
     LaunchedEffect(accountId, initialized) {
         val acc = accountId?.let { data.accountById[it] } ?: return@LaunchedEffect
-        if (initialized && existing == null && link == null && acc.foreignFeePct > 0 && vm.abroad(acc.id) && !hasFee) {
+        if (!initialized || existing != null || link != null) return@LaunchedEffect
+        val abroad = acc.foreignFeePct > 0 && vm.abroad(acc.id)
+        if (abroad && (!hasFee || feeOfCard)) {
             hasFee = true
+            feeOfCard = true
             extraTyped = false
             extraPct = kotlin.math.round(acc.foreignFeePct * 10).toInt()
+        } else if (!abroad && feeOfCard) {
+            hasFee = false
+            feeOfCard = false
         }
     }
     var pickDebt by remember { mutableStateOf(false) }
 
-    /** This entry repays [id]: the right kind, what's left as the amount, and (for money coming back) the Refunds category. */
-    fun applyDebt(id: Long) {
+    /** The amount filled in from a credit or debt; as long as it isn't changed by hand it follows the account's currency. */
+    var debtFilled by rememberSaveable { mutableStateOf("") }
+    /** The link to the shared purchase came with the debt: it goes with it. */
+    var linkOfDebt by rememberSaveable { mutableStateOf(false) }
+
+    /** What's left of a debt, in the currency of the account chosen; blank (to type) when there's no rate. */
+    fun debtAmount(d: app.wallettracker.data.Debt): String {
+        val cur = accountId?.let { data.accountById[it]?.currency } ?: d.currency
+        return data.fx.convertOrNull(data.debtRemaining(d), d.currency, cur)?.let { Money.toInput(it) } ?: ""
+    }
+    LaunchedEffect(accountId) {
+        val d = data.debts.firstOrNull { it.id == debtId } ?: return@LaunchedEffect
+        if (debtFilled.isNotEmpty() && amountText == debtFilled) { amountText = debtAmount(d); debtFilled = amountText }
+    }
+
+    /**
+     * This entry repays [id]: the right kind, what's left as the amount, and (for money coming back) the Refunds category.
+     * [opened]: the page was opened for it, so everything is filled in; chosen in the options, what's already typed stays.
+     */
+    fun applyDebt(id: Long, opened: Boolean) {
         val d = data.debts.firstOrNull { it.id == id } ?: return
+        val before = data.debts.firstOrNull { it.id == debtId }?.let { data.personById[it.personId]?.name }
         debtId = id
         val owesMe = d.direction == app.wallettracker.data.DebtDirection.OWED_TO_ME
         kind = if (owesMe) TxKind.INCOME else TxKind.EXPENSE
         split = false
-        amountText = Money.toInput(data.debtRemaining(d))
+        // An account in the debt's own currency, when there is one: nothing to convert.
+        if (opened && accountId?.let { data.accountById[it]?.currency } != d.currency) data.moneyAccounts.firstOrNull { it.currency == d.currency }?.let { accountId = it.id }
+        if (opened || amountText.isBlank() || amountText == debtFilled) { amountText = debtAmount(d); debtFilled = amountText }
+        if (linkOfDebt) { linkedTo = null; link = null; linkOfDebt = false } // the purchase of the debt chosen before
         if (owesMe) {
-            categoryId = data.categories.firstOrNull { it.key == "refunds" && !it.archived }?.id
-            subcategoryId = null
+            if (opened || categoryId?.let { data.categoryById[it]?.kind } != CategoryKind.INCOME) {
+                categoryId = data.categories.firstOrNull { it.key == "refunds" && !it.archived }?.id
+                subcategoryId = null
+            }
             // Money back for a shared purchase also shows under that purchase.
-            d.originTxnId?.takeIf { data.txnById.containsKey(it) }?.let { linkedTo = it; link = app.wallettracker.data.LinkKind.REFUND }
+            if (linkedTo == null) d.originTxnId?.takeIf { data.txnById.containsKey(it) }?.let { linkedTo = it; link = app.wallettracker.data.LinkKind.REFUND; linkOfDebt = true }
         }
-        if (note.isBlank()) note = data.personById[d.personId]?.name.orEmpty()
+        if (note.isBlank() || note == before) note = data.personById[d.personId]?.name.orEmpty()
     }
 
     /** Links this entry to [parentId] as its fee or refund, and fills in the sensible defaults. */
@@ -308,7 +340,8 @@ fun EditTransactionScreen(
             place = t.place
             city = t.city
             // An online purchase saved without a country stays "Ovunque" (not the last country used).
-            country = if (t.online && t.country.isBlank()) "" else t.country.ifBlank { vm.lastCountry() }
+            // A city saved with "no country" keeps none.
+            country = if ((t.online || t.city.isNotBlank()) && t.country.isBlank()) "" else t.country.ifBlank { vm.lastCountry() }
             countryChosen = t.country.isNotBlank()
             online = t.online
             shop = t.shop
@@ -327,6 +360,8 @@ fun EditTransactionScreen(
             link = t.link
             viaId = t.viaId
             debtId = t.debtId
+            // Correcting an old transfer must not bring back its old exchange rate.
+            updateRate = false
         } else {
             // New entry: start from the account used most recently.
             accountId = data.transactions.firstOrNull { it.accountId != null && it.accountId !in data.cryptoIds }?.accountId
@@ -338,7 +373,7 @@ fun EditTransactionScreen(
             else tripId = data.tripOn(date)?.id
         }
         if (existing == null && linkTo != null && linkKind != null) applyLink(linkTo, linkKind)
-        if (existing == null && repayDebt != null) applyDebt(repayDebt)
+        if (existing == null && repayDebt != null) applyDebt(repayDebt, opened = true)
         initialized = true
     }
     // A new entry's trip follows its date (until chosen by hand).
@@ -354,11 +389,13 @@ fun EditTransactionScreen(
     val moneyTiles = remember(accounts) { accounts.filter { !it.isCrypto } }
     val categoryKind = if (kind == TxKind.INCOME) CategoryKind.INCOME else CategoryKind.EXPENSE
     val categories = remember(data, kind, existing) {
-        data.categories.filter { it.kind == categoryKind && (!it.archived || it.id == existing?.categoryId) }
+        data.categories.filter { it.kind == categoryKind && (!it.archived || it.id == existing?.categoryId || existing?.parts.orEmpty().any { p -> p.categoryId == it.id }) }
     }
     val fromCrypto = kind == TxKind.TRANSFER && accountId in data.cryptoIds
     val withCrypto = fromCrypto || (kind == TxKind.TRANSFER && toAccountId in data.cryptoIds)
     val currency = (if (fromCrypto) toAccountId else accountId ?: splitTexts.keys.firstOrNull())?.let { data.accountById[it]?.currency } ?: data.mainCurrency
+    // One payment, one currency: € 50 and R$ 50 can't be the two halves of 100.
+    val splitAccounts = remember(moneyTiles, currency) { moneyTiles.filter { it.currency == currency || it.id in splitTexts } }
     val toCurrency = toAccountId?.let { data.accountById[it]?.currency }
     val crossCurrency = kind == TxKind.TRANSFER && !withCrypto && toCurrency != null && toCurrency != currency
 
@@ -391,7 +428,8 @@ fun EditTransactionScreen(
     val firstShare = (amount ?: 0L) - rowAmounts.sum()
     val problem: Int? = when {
         amount == null || amount <= 0 -> R.string.err_amount
-        showExtras && ((hasFee && (extraCents ?: 0L) <= 0L) || (hasRefund && (refundCents ?: 0L) <= 0L)) -> R.string.err_extra_amount
+        // A percentage of a tiny payment can be less than a cent: then there is no fee.
+        showExtras && ((hasFee && extraTyped && (extraCents ?: 0L) <= 0L) || (hasRefund && (refundCents ?: 0L) <= 0L)) -> R.string.err_extra_amount
         kind != TxKind.TRANSFER && categoryId == null && link != app.wallettracker.data.LinkKind.FEE -> R.string.err_category
         kind != TxKind.TRANSFER && subsHere.isNotEmpty() && subsHere.none { it.id == subcategoryId } -> R.string.subcategory_required
         kind != TxKind.TRANSFER && !splitting && (accountId == null || accountId in data.cryptoIds) -> R.string.err_account
@@ -410,11 +448,14 @@ fun EditTransactionScreen(
         else -> null
     }
 
+    var saved by remember { mutableStateOf(false) }
     fun save() {
         if (problem != null || amount == null) {
             showErrors = true
             return
         }
+        if (saved) return // tapped twice: one entry
+        saved = true
         val isTransfer = kind == TxKind.TRANSFER
         // A transfer between currencies tells us the real rate: optionally keep it for the totals.
         val received = Money.parse(receivedText)
@@ -427,6 +468,8 @@ fun EditTransactionScreen(
                 else -> data.fx.perMain(currency)?.takeIf { it > 0.0 }?.let { vm.setRate(toCurrency, it * implied) }
             }
         }
+        // Expense and income swapped after linking: a refund is money coming in, a fee is money going out.
+        val linkFits = existing?.kind == kind || (link == app.wallettracker.data.LinkKind.REFUND) == (kind == TxKind.INCOME)
         val base =
             Txn(
                 id = existing?.id ?: 0,
@@ -446,10 +489,13 @@ fun EditTransactionScreen(
                 importRef = existing?.importRef,
                 recurringId = existing?.recurringId,
                 place = if (isTransfer) "" else place.trim(),
-                linkedTo = if (isTransfer) null else linkedTo,
-                link = if (isTransfer || linkedTo == null) null else link,
+                linkedTo = if (isTransfer || !linkFits) null else linkedTo,
+                link = if (isTransfer || linkedTo == null || !linkFits) null else link,
                 viaId = null, // "Pagato tramite" was merged into the online shop (DB 13)
-                debtId = if (isTransfer) null else debtId?.takeIf { id -> data.debts.any { it.id == id } },
+                debtId = if (isTransfer) null else debtId?.takeIf { id ->
+                    val d = data.debts.firstOrNull { it.id == id }
+                    d != null && (existing?.kind == kind || (d.direction == app.wallettracker.data.DebtDirection.OWED_TO_ME) == (kind == TxKind.INCOME))
+                },
                 // The city stays even when bought online (a cinema ticket on its site). An online purchase with no city has a
                 // country only when one was picked for it (a shop that sells in one country only); otherwise it's "anywhere" (a subscription).
                 city = if (isTransfer) "" else city.trim(),
@@ -461,7 +507,10 @@ fun EditTransactionScreen(
                 },
                 online = !isTransfer && online,
                 shop = if (isTransfer || !online) "" else if (shopSame && place.isNotBlank()) place.trim() else shop.trim(),
-                personId = if (asksPerson) personId?.takeIf { id -> data.personById.containsKey(id) } else null,
+                personId = (if (asksPerson) personId
+                    // The category doesn't ask for it any more: the person saved with this entry stays.
+                    else existing?.personId?.takeIf { !isTransfer && kind == existing.kind && categoryId == existing.categoryId && subcategoryId == existing.subcategoryId })
+                    ?.takeIf { id -> data.personById.containsKey(id) },
                 tripId = tripId?.takeIf { id -> data.tripById.containsKey(id) },
                 parts = if (catSplitting && categoryId != null) {
                     val sub = subcategoryId?.takeIf { s -> subsHere.any { it.id == s } }
@@ -486,7 +535,7 @@ fun EditTransactionScreen(
             if (backCents <= 0L) null else Txn(
                 kind = TxKind.INCOME, date = refundDate ?: toSave.date, amount = backCents,
                 categoryId = data.categories.firstOrNull { it.key == "refunds" && !it.archived }?.id,
-                accountId = refundAccountId?.takeIf { id -> accounts.any { it.id == id } } ?: toSave.accountId ?: toSave.splits.maxByOrNull { it.amount }?.accountId,
+                accountId = refundAccountId?.takeIf { id -> accounts.any { it.id == id && it.currency == currency } } ?: toSave.accountId ?: toSave.splits.maxByOrNull { it.amount }?.accountId,
                 note = refundNote.trim(), link = app.wallettracker.data.LinkKind.REFUND, tripId = toSave.tripId,
             ),
         )
@@ -498,6 +547,7 @@ fun EditTransactionScreen(
     /** The new payment's own fee, on or off ("Commissione pagata"). A card with a foreign-payment fee remembers it for its next payments. */
     fun setFee(on: Boolean) {
         hasFee = on
+        feeOfCard = false
         val acc = accountId?.let { data.accountById[it] }
         if (acc != null && acc.foreignFeePct > 0) vm.setAbroad(acc.id, on)
         if (on) {
@@ -568,7 +618,11 @@ fun EditTransactionScreen(
             AmountInput(amountText, Money.symbol(currency), autoFocus = existing == null) { amountText = it }
 
             // A fee of a purchase: category, account, platform and day are the purchase's (shown, not editable).
-            if (feeParent != null) FeeLockedCard(data, feeParent)
+            if (feeParent != null) {
+                FeeLockedCard(data, feeParent)
+                // Linked by mistake (or not this entry's purchase): without this it could only be deleted.
+                if (linkTo == null) TextButton(onClick = { linkedTo = null; link = null }) { Text(stringResource(R.string.link_remove)) }
+            }
 
             // The category in one field ("Cibo › Bar"), and right under it the description (the user's choice, 6 Dec 2026).
             if (!isFeeForm && kind != TxKind.TRANSFER) {
@@ -638,7 +692,7 @@ fun EditTransactionScreen(
                 } else {
                     FieldLabel(stringResource(if (kind == TxKind.INCOME) R.string.income_to_title else R.string.paid_with))
                     // Split between accounts (switched on in "Opzioni aggiuntive"): one amount per account, here.
-                    if (splitting) SplitEditor(moneyTiles, splitTexts, amount ?: 0L, currency)
+                    if (splitting) SplitEditor(splitAccounts, splitTexts, amount ?: 0L, currency)
                     else AccountTiles(moneyTiles, accountId) { accountId = it }
                 }
 
@@ -685,13 +739,18 @@ fun EditTransactionScreen(
     }
 
     if (pickDebt) {
-        DebtPickerSheet(data, kind, onDismiss = { pickDebt = false }, onNone = if (debtId != null) ({ debtId = null; pickDebt = false }) else null) { id -> pickDebt = false; applyDebt(id) }
+        DebtPickerSheet(data, kind, onDismiss = { pickDebt = false }, onNone = if (debtId != null) ({
+            if (amountText == debtFilled) amountText = ""
+            if (linkOfDebt) { linkedTo = null; link = null; linkOfDebt = false }
+            if (note == data.debts.firstOrNull { it.id == debtId }?.let { data.personById[it.personId]?.name }) note = ""
+            debtId = null; debtFilled = ""; pickDebt = false
+        }) else null) { id -> pickDebt = false; applyDebt(id, opened = false) }
     }
 
     if (pickLink) {
         val linked = linkedTo?.let { data.txnById[it] }?.takeIf { it.id != existing?.id } != null && link != null
         LinkPickerSheet(
-            data, exclude = existing?.id, current = if (linked) link else null,
+            data, exclude = existing?.id, current = if (linked) link else null, income = kind == TxKind.INCOME,
             onDismiss = { pickLink = false }, onUnlink = { linkedTo = null; link = null; pickLink = false },
         ) { parentId, k ->
             pickLink = false
@@ -743,7 +802,7 @@ fun EditTransactionScreen(
                     PartsEditor(data, categories, partRows, firstShare, amount ?: 0L, currency, categoryId, subcategoryId, showErrors)
                 }
                 // The amounts per account go where the accounts are, on the page.
-                if (accounts.size >= 2) OptionSwitchRow(Icons.AutoMirrored.Rounded.CallSplit, stringResource(R.string.split_toggle), split) { split = it }
+                if (splitAccounts.size >= 2 || split) OptionSwitchRow(Icons.AutoMirrored.Rounded.CallSplit, stringResource(R.string.split_toggle), split) { split = it }
             }
             val parent = linkedTo?.let { data.txnById[it] }?.takeIf { it.id != existing?.id && link != null }
             OptionRow(
@@ -785,6 +844,7 @@ fun EditTransactionScreen(
         ) { pct, text ->
             setFee(true)
             if (pct != null) { extraTyped = false; extraPct = pct } else { extraTyped = true; extraText = text }
+            feeOfCard = pct != null && (payAcc?.foreignFeePct ?: 0.0) > 0 && pct == kotlin.math.round((payAcc?.foreignFeePct ?: 0.0) * 10).toInt()
             editFee = false
         }
     }
@@ -792,7 +852,8 @@ fun EditTransactionScreen(
         val isRefund = hasRefund
         RefundSheet(
             currentText = if (isRefund) refundText else "", account = refundAccountId ?: accountId, day = refundDate ?: date, note = if (isRefund) refundNote else "",
-            accounts = moneyTiles, purchase = amount ?: 0L, currency = currency,
+            // In the payment's currency: the amount typed here is in it.
+            accounts = moneyTiles.filter { it.currency == currency }, purchase = amount ?: 0L, currency = currency,
             onDismiss = { editRefund = false },
             onRemove = if (isRefund) ({ hasRefund = false; editRefund = false }) else null,
         ) { text, acc, day, who ->
@@ -1045,8 +1106,10 @@ private fun SplitEditor(
                     value = texts[a.id] ?: "",
                     onValueChange = { v ->
                         if (Money.isValidInput(v)) {
-                            val others = assigned - (Money.parse(texts[a.id] ?: "") ?: 0L)
-                            if (others + (Money.parse(v) ?: 0L) > total) {
+                            val old = Money.parse(texts[a.id] ?: "") ?: 0L
+                            val new = Money.parse(v) ?: 0L
+                            // Making a part smaller is always allowed (the total may have been lowered after splitting it).
+                            if (assigned - old + new > total && new > old) {
                                 overLimit = true // refuse the input: it would exceed the expense
                             } else {
                                 overLimit = false
@@ -1083,6 +1146,12 @@ private fun SplitEditor(
 
 /** One more category of a bill divided into categories (the first one is the category chosen above). */
 private data class PartRow(val categoryId: Long? = null, val subcategoryId: Long? = null, val text: String = "")
+
+/** Keeps the rows when the phone is turned or Android closes the app in the background. */
+private val partsSaver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<PartRow>, Any>(
+    save = { rows -> listOf<Any>(0L) + rows.flatMap { listOf(it.categoryId ?: 0L, it.subcategoryId ?: 0L, it.text) } }, // 0: see textsSaver
+    restore = { l -> mutableStateListOf<PartRow>().apply { l.drop(1).chunked(3).forEach { (c, s, t) -> add(PartRow((c as Long).takeIf { it != 0L }, (s as Long).takeIf { it != 0L }, t as String)) } } },
+)
 
 /**
  * The other categories of the bill, each with its amount; the first category (chosen above) gets
@@ -1173,11 +1242,13 @@ private fun txTitle(data: app.wallettracker.data.AppData, t: app.wallettracker.d
 @Composable
 private fun LinkPickerSheet(
     data: app.wallettracker.data.AppData, exclude: Long?, current: app.wallettracker.data.LinkKind?,
+    /** Money coming in can only be a refund: that's what it starts on. */
+    income: Boolean,
     onDismiss: () -> Unit, onUnlink: () -> Unit,
     onPick: (Long, app.wallettracker.data.LinkKind) -> Unit,
 ) {
     val ctx = LocalContext.current
-    var k by remember { mutableStateOf(current ?: app.wallettracker.data.LinkKind.FEE) }
+    var k by remember { mutableStateOf(current ?: if (income) app.wallettracker.data.LinkKind.REFUND else app.wallettracker.data.LinkKind.FEE) }
     var query by remember { mutableStateOf("") }
     val candidates = remember(data, query) {
         val q = query.trim()
@@ -1382,7 +1453,7 @@ private fun DebtNote(data: app.wallettracker.data.AppData, d: app.wallettracker.
     val privacy = app.wallettracker.ui.theme.LocalPrivacy.current
     val who = data.personById[d.personId]?.name ?: "?"
     // What's still due without this entry (when editing it, its own amount is not counted twice).
-    val before = (d.amount - data.transactions.filter { it.debtId == d.id && it.id != selfId }.sumOf { it.amount }).coerceAtLeast(0)
+    val before = (d.amount - data.copy(transactions = data.transactions.filter { it.id != selfId }).debtPaid(d)).coerceAtLeast(0)
     val inDebtCurrency = if (currency == d.currency) amount else data.fx.fromMain(data.fx.toMain(amount, currency), d.currency)
     val left = (before - inDebtCurrency).coerceAtLeast(0)
     val owesMe = d.direction == app.wallettracker.data.DebtDirection.OWED_TO_ME
@@ -1433,7 +1504,7 @@ internal fun DebtPickerList(data: app.wallettracker.data.AppData, kind: TxKind, 
                 ) {
                     val c = if (owesMe) extra.income else extra.expense
                     Box(Modifier.size(42.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-                        Text(who.trim().take(1).uppercase(), color = c, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        Text(app.wallettracker.ui.initialOf(who), color = c, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {

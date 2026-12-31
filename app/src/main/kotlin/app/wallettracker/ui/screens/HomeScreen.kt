@@ -126,6 +126,7 @@ import app.wallettracker.ui.TxRow
 import app.wallettracker.ui.tourTarget
 import app.wallettracker.ui.categoryLabel
 import app.wallettracker.ui.displayName
+import app.wallettracker.ui.label
 import app.wallettracker.ui.formatMoney
 import app.wallettracker.ui.theme.LocalExtraColors
 import app.wallettracker.ui.theme.LocalPrivacy
@@ -156,7 +157,9 @@ fun HomeScreen(
     val homeSizes by vm.homeSizes.collectAsState()
     val data by vm.data.collectAsState()
     val privacy by vm.privacy.collectAsState()
-    val model = remember(data) { HomeModel(data) }
+    // A new day may be a new month: "This month" and the budgets start again without waiting for a change in the data.
+    val today = app.wallettracker.ui.rememberToday()
+    val model = remember(data, today) { HomeModel(data) }
     val actions = HomeActions(onOpenTx, onSeeAll, onAccount, onCurrencies, onBudget, onRecurring, onSummary, onManageAccounts, onGoals, onDebts)
 
     Scaffold(
@@ -476,6 +479,13 @@ internal fun AccountsCard(data: AppData, balances: Map<Long, Long>, privacy: Boo
     }
 }
 
+/** What a budget is for: everything, a category, or one of its sub-categories ("Trasporti › Taxi"). */
+fun budgetLabel(ctx: android.content.Context, data: AppData, b: app.wallettracker.data.Budget): String {
+    val cat = b.categoryId?.let { data.categoryById[it]?.displayName(ctx) } ?: return ctx.getString(R.string.budget_total)
+    val sub = b.subcategoryId?.let { data.subcategoryById[it] } ?: return cat
+    return cat + " › " + sub.label(ctx)
+}
+
 /** Monthly budget: the overall one first, then the categories closest to their limit (all of them when large). */
 @Composable
 private fun BudgetCard(data: AppData, budgets: List<Calc.BudgetUse>, onClick: () -> Unit, size: Int = 1) {
@@ -491,7 +501,7 @@ private fun BudgetCard(data: AppData, budgets: List<Calc.BudgetUse>, onClick: ()
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             shown.distinct().forEach { u ->
                 val cat = u.budget.categoryId?.let { data.categoryById[it] }
-                val label = cat?.displayName(ctx) ?: stringResource(R.string.budget_total)
+                val label = budgetLabel(ctx, data, u.budget)
                 val progress by animateFloatAsState(u.ratio.coerceIn(0f, 1f), tween(800), label = "budget")
                 // Same green / orange / red in every theme.
                 val color = BudgetColors.of(u.ratio)

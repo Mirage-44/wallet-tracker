@@ -132,15 +132,61 @@ fun MoneyText(
     sign: Sign = Sign.NONE,
     fontWeight: FontWeight? = null,
 ) {
+    FitText(formatMoney(cents, currency, LocalPrivacy.current, sign), modifier, style, color, fontWeight)
+}
+
+/** One line that gets smaller instead of losing its end: "12.345,67 BRL" cut to "12.345,6" would be another amount. */
+@Composable
+fun FitText(text: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.bodyLarge, color: Color = Color.Unspecified, fontWeight: FontWeight? = null) {
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    var scale by androidx.compose.runtime.remember(text, fontScale, style) { androidx.compose.runtime.mutableFloatStateOf(1f) }
     Text(
-        formatMoney(cents, currency, LocalPrivacy.current, sign),
-        modifier = modifier,
-        style = style,
-        color = color,
-        fontWeight = fontWeight,
-        maxLines = 1,
+        text, modifier = modifier, style = if (scale == 1f) style else style.copy(fontSize = style.fontSize * scale), color = color, fontWeight = fontWeight,
+        maxLines = 1, softWrap = false, onTextLayout = { if (it.hasVisualOverflow && scale > 0.5f) scale *= 0.92f },
     )
 }
+
+/** Today, also when the app stays open past midnight or comes back days later. */
+@Composable
+fun rememberToday(): java.time.LocalDate {
+    var day by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(java.time.LocalDate.now()) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val watch = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) day = java.time.LocalDate.now() }
+        owner.lifecycle.addObserver(watch)
+        onDispose { owner.lifecycle.removeObserver(watch) }
+    }
+    androidx.compose.runtime.LaunchedEffect(day) {
+        val now = java.time.ZonedDateTime.now()
+        kotlinx.coroutines.delay(java.time.Duration.between(now, now.toLocalDate().plusDays(1).atStartOfDay(now.zone)).toMillis() + 500)
+        day = java.time.LocalDate.now()
+    }
+    return day
+}
+
+/** The day of a moment, where the phone is (counted in UTC, an evening in Brazil was already tomorrow). */
+fun dayOf(millis: Long): Long = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
+
+/**
+ * For what opens in a window of its own (a sheet, a dialog) and would come back by itself after the phone is turned or
+ * Android closed the app: false until the app has been unlocked once, so it can't show above the lock page. Locked
+ * later it stays true: the window is only hidden then, and what was typed in it is kept.
+ */
+@Composable
+fun unlockedOnce(locked: Boolean): Boolean {
+    var once by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(!locked) }
+    if (!locked && !once) once = true
+    return once
+}
+
+/** The first letter of a name for its round badge; a name starting with an emoji keeps it whole. */
+fun initialOf(name: String): String = name.trim().let { if (it.isEmpty()) "?" else String(Character.toChars(it.codePointAt(0))).uppercase() }
+
+private val articles = Regex("\\b([Ii]l|[Aa]l|[Dd]el|[Dd]al|[Nn]el) (?=(8\\d?|11)(?!\\d))")
+
+/** Italian before 8, 11 and 80-89: "il 8 dic", "al 11%" → "l'8 dic", "all'11%". Other languages stay as they are. */
+fun elide(text: String, language: String = java.util.Locale.getDefault().language): String =
+    if (language != "it") text else articles.replace(text) { m -> m.groupValues[1].let { a -> if (a.length == 2 && a[1] == 'l' && a[0] in "iI") (if (a[0] == 'I') "L'" else "l'") else a + "l'" } }
 
 /** Whether amounts paid in another currency also show the main-currency equivalent, small (Settings → Currencies). */
 val LocalShowMain = staticCompositionLocalOf { true }
@@ -200,7 +246,9 @@ fun MixedTotal(
         else -> Column(modifier, horizontalAlignment = align) {
             MoneyText(parts.entries.sumOf { (cur, v) -> data.fx.toMain(v, cur) }, data.mainCurrency, style = style, color = color, sign = sign, fontWeight = fontWeight)
             parts.entries.sortedByDescending { (cur, v) -> kotlin.math.abs(data.fx.toMain(v, cur)) }.forEach { (cur, v) ->
-                Text(formatMoney(v, cur, LocalPrivacy.current, sign), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                // A net total: its "+" belongs to the total; a currency with a loss keeps its own minus.
+                val own = if (sign == Sign.PLUS && v < 0) Sign.NONE else sign
+                FitText(formatMoney(v, cur, LocalPrivacy.current, own), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

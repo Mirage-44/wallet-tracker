@@ -157,7 +157,7 @@ fun TripPickerSheet(data: AppData, selected: Long?, day: Long, onDismiss: () -> 
                 Text(stringResource(R.string.trip_row), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
                 if (data.trips.size > 6) OutlinedTextField(
                     value = query, onValueChange = { query = it }, singleLine = true, shape = WShape.field, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                    placeholder = { Text(stringResource(R.string.search_hint)) }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                    placeholder = { Text(stringResource(R.string.search_trips)) }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
                 )
                 if (onNew != null) app.wallettracker.ui.ListChoiceRow(Icons.Rounded.Add, stringResource(R.string.trip_new), false, accent = true, onClick = onNew)
                 app.wallettracker.ui.ListChoiceRow(Icons.Rounded.Close, stringResource(R.string.trip_none), selected == null) { onPick(null) }
@@ -431,6 +431,11 @@ fun TripScreen(vm: AppViewModel, id: Long, onBack: () -> Unit, onEdit: () -> Uni
 
 // ---------------------------------------------------------------- add / edit a trip
 
+/** The trip's place, kept when the phone is turned or Android closes the app in the background. */
+private val placeSaver = androidx.compose.runtime.saveable.listSaver<PlaceValue, Any>(
+    save = { listOf(it.city, it.country, it.online) }, restore = { PlaceValue(it[0] as String, it[1] as String, it[2] as Boolean) },
+)
+
 @Composable
 fun TripEditScreen(vm: AppViewModel, id: Long, onClose: () -> Unit, onSaved: (Long) -> Unit) {
     val data by vm.data.collectAsState()
@@ -440,11 +445,11 @@ fun TripEditScreen(vm: AppViewModel, id: Long, onClose: () -> Unit, onSaved: (Lo
     var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
     var start by rememberSaveable { mutableStateOf(existing?.startDate ?: today) }
     var end by rememberSaveable { mutableStateOf(existing?.endDate ?: (today + 2)) }
-    var place by remember { mutableStateOf(PlaceValue(existing?.city ?: "", existing?.country?.ifBlank { null } ?: vm.lastCountry())) }
+    var place by rememberSaveable(stateSaver = placeSaver) { mutableStateOf(PlaceValue(existing?.city ?: "", existing?.country?.ifBlank { null } ?: vm.lastCountry())) }
     val currencies = remember(data) { (listOf(data.mainCurrency) + data.accounts.filter { !it.archived }.map { it.currency }).distinct() }
     var currency by rememberSaveable { mutableStateOf(existing?.currency ?: data.mainCurrency) }
     var budgetText by rememberSaveable { mutableStateOf(existing?.budget?.takeIf { it > 0 }?.let { Money.toInput(it) } ?: "") }
-    val limits = remember { mutableStateMapOf<Long, String>().apply { existing?.limits?.forEach { (k, v) -> put(k, Money.toInput(v)) } } }
+    val limits = rememberSaveable(saver = app.wallettracker.ui.textsSaver) { mutableStateMapOf<Long, String>().apply { existing?.limits?.forEach { (k, v) -> put(k, Money.toInput(v)) } } }
     var note by rememberSaveable { mutableStateOf(existing?.note ?: "") }
     var pickDates by remember { mutableStateOf(false) }
     var addLimit by remember { mutableStateOf(false) }
@@ -453,8 +458,11 @@ fun TripEditScreen(vm: AppViewModel, id: Long, onClose: () -> Unit, onSaved: (Lo
     var assign by remember { mutableStateOf<Pair<Long, List<Long>>?>(null) } // new trip id + entries of those days
     val ctx = LocalContext.current
 
+    var saving by remember { mutableStateOf(false) }
     fun save() {
         if (name.isBlank()) { showErrors = true; return }
+        if (saving || (id != 0L && existing == null)) return // tapped twice, or the data isn't there yet
+        saving = true
         val t = Trip(
             id = existing?.id ?: 0, name = name.trim(), startDate = minOf(start, end), endDate = maxOf(start, end),
             city = place.city, country = if (place.city.isBlank()) "" else place.country, currency = currency,

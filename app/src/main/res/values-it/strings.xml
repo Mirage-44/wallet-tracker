@@ -56,7 +56,7 @@
     <string name="previous">Precedente</string>
     <string name="next">Successivo</string>
     <string name="name">Nome</string>
-    <string name="archived">Archiviato</string>
+    <string name="archived">In archivio</string>
 
     <!-- Schede -->
     <string name="tab_home">Home</string>
@@ -81,7 +81,14 @@
     <string name="entries">Movimenti</string>
     <string name="filters">Filtri</string>
     <string name="search_hint">Cerca note, luoghi, importi, date</string>
+    <string name="search_countries">Cerca un paese</string>
+    <string name="search_trips">Cerca un viaggio</string>
     <string name="entries_count">%1$d movimenti</string>
+    <plurals name="entries_count_n">
+        <item quantity="one">%1$d movimento</item>
+        <item quantity="many">%1$d movimenti</item>
+        <item quantity="other">%1$d movimenti</item>
+    </plurals>
     <string name="empty_filtered">Nessun movimento con questi filtri.</string>
     <string name="empty_entries">Ancora nessun movimento.</string>
     <string name="type">Tipo</string>
@@ -103,7 +110,7 @@
     <string name="to_account">Su</string>
     <string name="fee">Commissione</string>
     <string name="received_amount">Importo ricevuto</string>
-    <string name="split">Dividi</string>
+    <string name="split">Diviso tra i conti</string>
     <string name="split_ok">La divisione torna ✓</string>
     <string name="split_left">Da assegnare: %1$s</string>
     <string name="date">Data</string>
@@ -112,7 +119,7 @@
     <string name="err_category">Scegli una categoria.</string>
     <string name="err_account">Scegli un conto.</string>
     <string name="err_split_two">Per dividere servono almeno due conti con un importo.</string>
-    <string name="err_split_sum">Le parti devono sommare al totale.</string>
+    <string name="err_split_sum">La somma delle parti deve essere uguale al totale.</string>
     <string name="err_transfer_accounts">Scegli entrambi i conti.</string>
     <string name="err_transfer_same">I due conti devono essere diversi.</string>
     <string name="err_received">Inserisci l\'importo ricevuto.</string>
@@ -134,10 +141,6 @@
     <string name="avg_per_year">Media all\'anno</string>
 
     <!-- Impostazioni -->
-    <string name="appearance">Aspetto</string>
-    <string name="theme_system">Telefono</string>
-    <string name="theme_light">Chiaro</string>
-    <string name="theme_dark">Scuro</string>
     <string name="language">Lingua</string>
     <string name="language_system">Automatica</string>
     <string name="language_auto_hint">Segue la lingua del telefono. Se non è italiano o inglese, l\'app usa l\'inglese.</string>
@@ -153,14 +156,17 @@
     <string name="backup_import_hint">Sostituisci tutti i dati con un file di backup</string>
     <string name="backup_exported">Backup salvato.</string>
     <string name="backup_export_failed">Impossibile salvare il backup.</string>
-    <string name="backup_imported">Backup ripristinato.</string>
     <string name="backup_import_failed">Ripristino non riuscito: %1$s</string>
+    <string name="backup_err_not_ours">il file non è un backup di Wallet Tracker</string>
+    <string name="backup_err_newer">il backup è di una versione più nuova dell\'app</string>
+    <string name="backup_err_damaged">il file è danneggiato</string>
+    <string name="backup_err_unreadable">non riesco a leggere il file</string>
     <string name="import_confirm_title">Sostituire tutti i dati?</string>
     <string name="import_confirm_text">Tutto ciò che c\'è ora nell\'app verrà sostituito dal backup. Non si può annullare.</string>
     <string name="about">Informazioni</string>
     <string name="version">Versione %1$s</string>
-    <string name="offline_title">Internet solo per cambi e prezzi delle monete</string>
-    <string name="offline_text">L\'app si collega a internet solo per scaricare i cambi ufficiali (Banca Centrale Europea e, per le valute che la BCE non ha, le Nazioni Unite), quando tocchi \"Aggiorna i tassi da internet\" o con la frequenza che hai scelto. Anche tramite Tor, se vuoi. Con un conto cripto scarica anche i prezzi delle monete, solo tramite Tor. I tuoi dati non lasciano mai il telefono, a meno che tu non li esporti.</string>
+    <string name="offline_title">Internet solo per tassi di cambio e prezzi delle monete</string>
+    <string name="offline_text">L\'app si collega a internet solo per scaricare i tassi di cambio ufficiali (Banca Centrale Europea e, per le valute che la BCE non ha, le Nazioni Unite), quando tocchi «Aggiorna i tassi da internet» o con la frequenza che hai scelto. Anche tramite Tor, se vuoi. Con un conto cripto scarica anche i prezzi delle monete e, quando lo chiedi tu, cerca una moneta online: solo tramite Tor. I tuoi dati non lasciano mai il telefono, a meno che tu non li esporti.</string>
     <string name="rates_online">Aggiorna i tassi da internet</string>
     <string name="rates_online_hint">Fonti: Banca Centrale Europea (tassi ufficiali, ogni giorno lavorativo) e, per le valute che non pubblica, la Tesoreria delle Nazioni Unite (tassi ufficiali, una o due volte al mese). File pubblici: nessun account, non viene inviato nulla su di te.</string>
     <string name="rates_online_done">Tassi aggiornati (BCE, %1$s)</string>
@@ -173,7 +179,6 @@
     <string name="new_account">Nuovo conto</string>
     <string name="edit_account">Modifica conto</string>
     <string name="currency">Valuta</string>
-    <string name="currency_hint">Codice di 3 lettere: EUR, BRL, USD, CNY…</string>
     <string name="starting_balance">Saldo iniziale</string>
     <string name="starting_balance_hint">Soldi sul conto prima del primo movimento. Tocca + / − per i soldi che devi.</string>
     <string name="current_balance">Saldo attuale</string>
@@ -236,14 +241,18 @@
     <string name="use_fingerprint">Impronta</string>
     <string name="enter_pin">Inserisci il PIN</string>
     <string name="wrong_pin">PIN sbagliato, riprova</string>
+    <string name="lock_wait">Troppi PIN sbagliati: riprova tra %1$s</string>
     <string name="pin_digits">%1$d cifre</string>
     <string name="choose_pin">Scegli un PIN</string>
     <string name="confirm_pin">Ripetilo per conferma</string>
-    <string name="pin_mismatch">I PIN non coincidono. Scegline uno di nuovo.</string>
+    <string name="pin_mismatch">I PIN non coincidono. Scegli di nuovo il PIN.</string>
     <string name="pin_set">PIN impostato ✓</string>
     <string name="change_pin">Cambia PIN</string>
     <string name="new_recurring">Nuovo movimento ricorrente</string>
     <string name="edit_recurring">Modifica movimento ricorrente</string>
+    <string name="recurring_delete_title">Eliminare questo movimento ricorrente?</string>
+    <string name="recurring_delete_text">L\'app non lo aggiungerà più. I movimenti già aggiunti restano.</string>
+    <string name="recurring_no_rate">I due conti hanno valute diverse: imposta prima il tasso di cambio (Impostazioni → Valute).</string>
     <string name="recurring_name">Nome</string>
     <string name="recurring_name_hint">es. Affitto, Netflix, Stipendio</string>
     <string name="amount">Importo</string>
@@ -258,13 +267,13 @@
     <string name="main_currency">Valuta principale</string>
     <string name="main_currency_hint">Totali, grafici e budget sono mostrati in questa valuta.</string>
     <string name="other_currencies">Altre valute</string>
-    <string name="rates_hint">L\'app funziona senza internet, quindi i cambi li imposti tu. Aggiornali quando cambiano; un trasferimento tra valute può aggiornarli per te.</string>
+    <string name="rates_hint">Scrivi tu i tassi oppure aggiornali da internet. Anche un trasferimento tra valute può aggiornarli.</string>
     <string name="rate_updated">Aggiornato il %1$s</string>
-    <string name="rates_saved">Cambi salvati.</string>
+    <string name="rates_saved">Tassi salvati.</string>
     <string name="add_currency">Aggiungi una valuta</string>
     <string name="change_main_title">Rendere %1$s la valuta principale?</string>
-    <string name="change_main_text">I totali saranno mostrati nella nuova valuta e i tassi di cambio verranno ricalcolati.</string>
-    <string name="change_main_text_no_rate">I totali saranno mostrati nella nuova valuta. Non ha ancora un tasso di cambio, quindi tutti i tassi verranno cancellati: reimpostali o aggiornali online.</string>
+    <string name="change_main_text">I totali saranno mostrati nella nuova valuta; i tassi di cambio e i tuoi budget verranno convertiti.</string>
+    <string name="change_main_text_no_rate">I totali saranno mostrati nella nuova valuta. Per questa valuta non c\'è ancora un tasso di cambio, quindi tutti i tassi verranno cancellati: reimpostali o aggiornali online.</string>
     <string name="change">Cambia</string>
     <string name="missing_rates">Non conteggiati nel totale: manca ancora il cambio per %1$s</string>
     <string name="implied_rate">Cambio di questo trasferimento: %1$s</string>
@@ -305,14 +314,12 @@
     <string name="change_folder">Cambia cartella</string>
     <string name="choose_folder">Scegli una cartella</string>
     <string name="theme">Tema</string>
-    <string name="onb_look_title">Lingua e aspetto</string>
-    <string name="onb_look_text">Puoi cambiarli in seguito nelle Impostazioni.</string>
     <string name="onb_currency_title">La tua valuta</string>
     <string name="onb_currency_text">Qual è la tua valuta principale? Totali e grafici useranno questa.</string>
     <string name="onb_other_currencies_q">Hai conti in altre valute?</string>
     <string name="onb_other_yes">Sì, aggiungile</string>
     <string name="onb_other_no">No, solo questa</string>
-    <string name="onb_rates_hint">Per ogni valuta: quanto vale 1 unità della tua valuta principale? L\'app funziona senza internet, quindi i cambi li decidi tu. Puoi cambiarli quando vuoi nelle Impostazioni.</string>
+    <string name="onb_rates_hint">Per ogni valuta: quanto vale 1 unità della tua valuta principale? Puoi cambiare i tassi, o aggiornarli da internet, quando vuoi nelle Impostazioni.</string>
     <string name="onb_answer_question">Scegli una risposta per continuare.</string>
     <string name="onb_add_a_currency">Aggiungi almeno una valuta.</string>
     <string name="onb_rate_missing">Inserisci un cambio per ogni valuta.</string>
@@ -343,13 +350,23 @@
     <string name="onb_backup_text">I tuoi dati stanno solo su questo telefono. Vuoi che l\'app salvi un file di backup regolarmente?</string>
     <string name="onb_backup_yes">Sì, salva i backup</string>
     <string name="onb_backup_no">No, lo faccio a mano</string>
-    <string name="onb_backup_hint">Consiglio: scegli una cartella che ogni tanto copi sul PC o su una chiavetta. L\'app tiene gli ultimi 10 backup.</string>
+    <string name="onb_backup_hint">Consiglio: scegli una cartella che ogni tanto copi sul PC o su una chiavetta. L\'app tiene un solo file: ogni backup sostituisce il precedente.</string>
     <string name="onb_folder_needed">Scegli una cartella per continuare.</string>
     <string name="sum_recurring">%1$d movimenti ricorrenti</string>
+    <plurals name="sum_recurring_n">
+        <item quantity="one">%1$d movimento ricorrente</item>
+        <item quantity="many">%1$d movimenti ricorrenti</item>
+        <item quantity="other">%1$d movimenti ricorrenti</item>
+    </plurals>
     <string name="sum_no_recurring">Nessun movimento ricorrente</string>
     <string name="sum_no_budget">Nessun budget</string>
     <string name="sum_budget_total">Budget: %1$s al mese</string>
     <string name="sum_budget_categories">Budget su %1$d categorie</string>
+    <plurals name="sum_budget_categories_n">
+        <item quantity="one">Budget su %1$d categoria</item>
+        <item quantity="many">Budget su %1$d categorie</item>
+        <item quantity="other">Budget su %1$d categorie</item>
+    </plurals>
     <string name="sum_lock_on">Blocco app: attivo</string>
     <string name="sum_lock_off">Blocco app: disattivo</string>
     <string name="sum_backup_on">Backup automatico in %1$s</string>
@@ -368,6 +385,11 @@
     <string name="spent_same">Spese uguali al mese prima</string>
     <string name="avg_day_spending">In media %1$s al giorno</string>
     <string name="entries_in_month">%1$d movimenti</string>
+    <plurals name="entries_in_month_n">
+        <item quantity="one">%1$d movimento</item>
+        <item quantity="many">%1$d movimenti</item>
+        <item quantity="other">%1$d movimenti</item>
+    </plurals>
     <string name="last_six_months">Ultimi 6 mesi</string>
     <string name="new_this_month">nuova</string>
     <string name="biggest_expenses">Spese più grandi</string>
@@ -402,19 +424,18 @@
     <!-- v1.1 -->
     <string name="edit_link">Modifica</string>
     <string name="correct_balance">Correggi il saldo di oggi</string>
-    <string name="correct_balance_text">Quanto c\'è davvero su questo conto adesso? L\'app corregge il saldo iniziale così il saldo attuale torna.</string>
+    <string name="correct_balance_text">Quanto c\'è davvero su questo conto adesso? L\'app corregge il saldo iniziale così il saldo attuale torna. Tocca OK, poi Salva.</string>
 
     <!-- v1.2 -->
     <string name="split_toggle">Dividi tra più conti</string>
-    <string name="split_toggle_hint">Un pagamento fatto con due o più conti</string>
     <string name="split_need_amount">Inserisci prima l\'importo.</string>
     <string name="split_over">Le parti non possono superare il totale (%1$s).</string>
-    <string name="split_one_account">Questa non è una divisione: un solo conto paga tutto. Scegli quel conto sopra, oppure dividi tra almeno due conti.</string>
+    <string name="split_one_account">Questa non è una divisione: un solo conto paga tutto. Spegni «Dividi tra più conti» in «Opzioni aggiuntive», oppure dividi l\'importo tra almeno due conti.</string>
     <string name="unarchive_all">Riattiva tutte le categorie archiviate (%1$d)</string>
     <string name="select_all">Tutte</string>
     <string name="select_none">Nessuna</string>
     <string name="hide_recents">Nascondi nelle app recenti</string>
-    <string name="hide_recents_hint">Nelle app recenti vedi una scheda vuota. Blocca anche gli screenshot dell\'app.</string>
+    <string name="hide_recents_hint">Nelle app recenti non si vede il contenuto dell\'app. Blocca anche gli screenshot.</string>
     <!-- v1.4: sub-categories -->
     <string name="subcategory">Sottocategoria</string>
     <string name="subcategories">Sottocategorie</string>
@@ -428,10 +449,14 @@
     <string name="no_subcategories">Nessuna sottocategoria.</string>
     <string name="add_subcategory">Nuova sottocategoria</string>
     <string name="subcategory_exists">Esiste già</string>
-    <string name="rename_subcategory">Rinomina sottocategoria</string>
     <string name="delete_subcategory_title">Eliminare «%1$s»?</string>
     <string name="delete_subcategory_unused">Nessun movimento la usa.</string>
     <string name="delete_subcategory_used">%1$d movimenti la usano. Dove vuoi spostarli?</string>
+    <plurals name="delete_subcategory_used_n">
+        <item quantity="one">%1$d movimento la usa. Dove vuoi spostarlo?</item>
+        <item quantity="many">%1$d movimenti la usano. Dove vuoi spostarli?</item>
+        <item quantity="other">%1$d movimenti la usano. Dove vuoi spostarli?</item>
+    </plurals>
     <string name="move_to_category_only">Lascia solo «%1$s», senza sottocategoria</string>
     <string name="move_to_other">Sposta in un\'altra categoria o sottocategoria</string>
     <string name="budget_subcategories">Sottocategorie (%1$d)</string>
@@ -445,8 +470,6 @@
     <string name="rates_last_update">Ultimo aggiornamento da internet: %1$s</string>
     <!-- v1.4.1: create on the fly -->
     <string name="create">Crea</string>
-    <string name="create_named">Crea «%1$s»</string>
-    <string name="create_category_named">Crea la categoria «%1$s»</string>
     <string name="add_subcategory_here">Aggiungi una sottocategoria</string>
     <string name="use_without_subcategory">Usa «%1$s» senza sottocategoria</string>
     <!-- v1.5.1: entries -->
@@ -457,9 +480,19 @@
     <string name="origin_imported">Importato dall\'estratto conto</string>
     <string name="select_entries">Seleziona movimenti</string>
     <string name="selected_count">%1$d selezionati</string>
+    <plurals name="selected_count_n">
+        <item quantity="one">%1$d selezionato</item>
+        <item quantity="many">%1$d selezionati</item>
+        <item quantity="other">%1$d selezionati</item>
+    </plurals>
     <string name="select_all_entries">Seleziona tutti</string>
     <string name="select_none_entries">Deseleziona tutti</string>
     <string name="delete_entries_title">Eliminare %1$d movimenti?</string>
+    <plurals name="delete_entries_title_n">
+        <item quantity="one">Eliminare %1$d movimento?</item>
+        <item quantity="many">Eliminare %1$d movimenti?</item>
+        <item quantity="other">Eliminare %1$d movimenti?</item>
+    </plurals>
     <string name="delete_entries_text">Sei sicuro? Non si può annullare. (I movimenti importati da un estratto conto si possono reimportare.)</string>
     <!-- v1.5: bank statement import -->
     <string name="import_group">Importa</string>
@@ -481,7 +514,7 @@
     <string name="import_file_kind">File %1$s</string>
     <string name="import_change_columns">Colonne</string>
     <string name="import_columns_title">Colonne del file</string>
-    <string name="import_columns_hint">Dicci una volta cosa c\'è in ogni colonna: l\'app ha già provato a indovinare. Per i prossimi file uguali a questo se lo ricorda.</string>
+    <string name="import_columns_hint">Indica una volta sola cosa c\'è in ogni colonna: l\'app ha già provato a indovinare. Per i prossimi file uguali a questo se lo ricorda.</string>
     <string name="col_description">Descrizione</string>
     <string name="col_description2">Altri dettagli (facoltativo)</string>
     <string name="col_amount">Importo</string>
@@ -506,8 +539,23 @@
     <string name="col_continue">Continua</string>
     <string name="import_into_account">In quale conto?</string>
     <string name="import_count_lines">%1$d righe</string>
+    <plurals name="import_count_lines_n">
+        <item quantity="one">%1$d riga</item>
+        <item quantity="many">%1$d righe</item>
+        <item quantity="other">%1$d righe</item>
+    </plurals>
     <string name="import_count_already">%1$d già importate</string>
+    <plurals name="import_count_already_n">
+        <item quantity="one">%1$d già importata</item>
+        <item quantity="many">%1$d già importate</item>
+        <item quantity="other">%1$d già importate</item>
+    </plurals>
     <string name="import_count_recorded">%1$d trasferimenti già registrati dall\'altro estratto</string>
+    <plurals name="import_count_recorded_n">
+        <item quantity="one">%1$d trasferimento già registrato dall\'altro estratto conto</item>
+        <item quantity="many">%1$d trasferimenti già registrati dall\'altro estratto conto</item>
+        <item quantity="other">%1$d trasferimenti già registrati dall\'altro estratto conto</item>
+    </plurals>
     <string name="import_count_pending">%1$d in attesa in banca</string>
     <string name="import_history_note">Le righe fino al %1$s sono già comprese nel saldo di %2$s: importarle aggiunge lo storico, il saldo di oggi non cambia.</string>
     <string name="import_filter_all">Tutte (%1$d)</string>
@@ -515,6 +563,8 @@
     <string name="import_need_category">Scegli la categoria</string>
     <string name="import_need_sub">scegli la sottocategoria</string>
     <string name="import_need_account">Trasferimento interno: scegli il conto</string>
+    <string name="import_several_accounts">Questo file contiene %1$d conti: viene letto solo il primo con movimenti. Per gli altri scarica un file per ogni conto.</string>
+    <string name="import_other_currency">Riga in una valuta diversa da quella del conto</string>
     <string name="import_maybe_duplicate">Forse è già registrato: %1$s</string>
     <string name="import_same_entry">È lo stesso, non importare</string>
     <string name="import_anyway">Importa comunque</string>
@@ -522,14 +572,44 @@
     <string name="sugg_history">da movimenti simili</string>
     <string name="sugg_keyword">suggerito</string>
     <string name="import_button">Importa %1$d righe</string>
+    <plurals name="import_button_n">
+        <item quantity="one">Importa %1$d riga</item>
+        <item quantity="many">Importa %1$d righe</item>
+        <item quantity="other">Importa %1$d righe</item>
+    </plurals>
     <string name="import_later">%1$d righe da controllare andranno in «Da gestire».</string>
+    <plurals name="import_later_n">
+        <item quantity="one">%1$d riga da controllare andrà in «Da gestire».</item>
+        <item quantity="many">%1$d righe da controllare andranno in «Da gestire».</item>
+        <item quantity="other">%1$d righe da controllare andranno in «Da gestire».</item>
+    </plurals>
     <string name="import_done_title">Importazione completata</string>
     <string name="import_done_imported">%1$d righe importate.</string>
+    <plurals name="import_done_imported_n">
+        <item quantity="one">%1$d riga importata.</item>
+        <item quantity="many">%1$d righe importate.</item>
+        <item quantity="other">%1$d righe importate.</item>
+    </plurals>
     <string name="import_done_inbox">%1$d righe in «Da gestire».</string>
+    <plurals name="import_done_inbox_n">
+        <item quantity="one">%1$d riga in «Da gestire».</item>
+        <item quantity="many">%1$d righe in «Da gestire».</item>
+        <item quantity="other">%1$d righe in «Da gestire».</item>
+    </plurals>
     <string name="import_done_history">%1$d righe erano storico: il saldo di oggi è rimasto uguale.</string>
+    <plurals name="import_done_history_n">
+        <item quantity="one">%1$d riga era già compresa nel saldo: il saldo di oggi è rimasto uguale.</item>
+        <item quantity="many">%1$d righe erano già comprese nel saldo: il saldo di oggi è rimasto uguale.</item>
+        <item quantity="other">%1$d righe erano già comprese nel saldo: il saldo di oggi è rimasto uguale.</item>
+    </plurals>
     <string name="import_done_mismatch">Il saldo dell\'app è diverso da quello della banca: lo trovi in «Da gestire».</string>
     <string name="import_one">Importa</string>
     <string name="import_applied_similar">Applicato anche a %1$d righe dello stesso negozio</string>
+    <plurals name="import_applied_similar_n">
+        <item quantity="one">Applicato anche a %1$d riga dello stesso negozio</item>
+        <item quantity="many">Applicato anche a %1$d righe dello stesso negozio</item>
+        <item quantity="other">Applicato anche a %1$d righe dello stesso negozio</item>
+    </plurals>
     <string name="open_inbox">Apri «Da gestire»</string>
     <string name="later">Dopo</string>
     <string name="inbox_title">Da gestire</string>
@@ -537,28 +617,25 @@
     <string name="entry_scale">Dimensione dei movimenti</string>
     <string name="entry_scale_hint">Quanto sono grandi nella scheda Movimenti</string>
     <string name="inbox_hint">%1$d in attesa</string>
-    <string name="inbox_waiting">%1$d cose aspettano una tua decisione</string>
     <string name="inbox_empty">Niente da gestire. Tutto in ordine.</string>
     <string name="inbox_handle">Gestisci</string>
     <string name="inbox_discard">Scarta</string>
     <string name="inbox_balance_title">Saldo di %1$s diverso dalla banca</string>
     <string name="inbox_balance_app">App:</string>
     <string name="inbox_balance_bank">Banca:</string>
-    <string name="inbox_balance_hint">«Allinea» cambia il saldo iniziale del conto così che il saldo di oggi sia quello della banca.</string>
+    <string name="inbox_balance_hint">«Allinea» cambia il saldo iniziale del conto così che il saldo di quel giorno sia quello della banca.</string>
     <string name="inbox_align">Allinea alla banca</string>
     <string name="inbox_ignore">Ignora</string>
-    <string name="emoji">Emoji</string>
-    <string name="emoji_other">Oppure scrivi un emoji dalla tastiera</string>
     <string name="color_as_category">Come la categoria</string>
     <string name="edit_subcategory">Modifica sottocategoria</string>
     <string name="settings_entries_hint">Cosa mostra ogni movimento, dimensione, promemoria</string>
-    <string name="reminders_title">Promemoria dei ricorrenti</string>
+    <string name="reminders_title">Promemoria dei movimenti ricorrenti</string>
     <string name="reminders_hint">Una notifica sul telefono quando arriva una spesa o un\'entrata ricorrente</string>
     <string name="reminders_denied">Notifiche non permesse: attivale per Wallet Tracker nelle impostazioni del telefono.</string>
     <string name="reminder_same_day">Il giorno stesso</string>
     <string name="reminder_day_before">Il giorno prima</string>
     <string name="reminder_time">Ora</string>
-    <string name="reminders_channel">Promemoria dei ricorrenti</string>
+    <string name="reminders_channel">Promemoria dei movimenti ricorrenti</string>
     <string name="reminder_title_today">In scadenza oggi</string>
     <string name="reminder_title_tomorrow">In scadenza domani</string>
     <plurals name="reminder_count">
@@ -566,15 +643,6 @@
         <item quantity="many">%1$d promemoria</item>
         <item quantity="other">%1$d promemoria</item>
     </plurals>
-    <string name="settings_money">Conti, valute e budget</string>
-    <string name="settings_money_hint">Saldi iniziali, cambi, limiti di spesa</string>
-    <string name="settings_io">Importa ed esporta</string>
-    <string name="settings_io_hint">Estratti conto, Excel, riepilogo</string>
-    <string name="settings_io_waiting">Estratti conto, Excel · %1$d da gestire</string>
-    <string name="settings_backup_auto_on">Backup automatico attivo</string>
-    <string name="settings_backup_auto_off">Backup automatico spento</string>
-    <string name="settings_look">Aspetto e lingua</string>
-    <string name="settings_look_hint">Tema %1$s · Lingua: %2$s</string>
     <string name="new_category_quick_hint">Icona e colore si possono cambiare dopo in Impostazioni → Categorie.</string>
     <string name="reminders_group">Promemoria</string>
     <string name="goals">Obiettivi di risparmio</string>
@@ -588,8 +656,8 @@
     <string name="goal_how">Come contare i risparmi</string>
     <string name="goal_mode_hand">A mano</string>
     <string name="goal_mode_account">Saldo di un conto</string>
-    <string name="goal_mode_hand_hint">Aggiungi (o togli) tu i soldi con i pulsanti dell\'obiettivo. I conti non cambiano.</string>
-    <string name="goal_mode_account_hint">L\'obiettivo segue il saldo del conto che scegli, ad es. un conto risparmio.</string>
+    <string name="goal_mode_hand_hint">Aggiungi (o togli) tu i soldi con i tasti dell\'obiettivo. I conti non cambiano.</string>
+    <string name="goal_mode_account_hint">L\'obiettivo segue il saldo del conto che scegli, es. un conto risparmio.</string>
     <string name="goal_saved_already">Già messi da parte</string>
     <string name="goal_pick_account">Scegli un conto</string>
     <string name="goal_deadline">Entro quando (facoltativo)</string>
@@ -613,9 +681,9 @@
     <string name="goal_add_title">Aggiungi a «%1$s»</string>
     <string name="goal_take_title">Togli da «%1$s»</string>
     <string name="rates_tor">Scarica tramite Tor (Orbot)</string>
-    <string name="rates_tor_hint">Nessuno, nemmeno il tuo operatore internet, può vedere che questo telefono ha scaricato i cambi. Serve l\'app gratuita Orbot, connessa, su questo telefono.</string>
+    <string name="rates_tor_hint">Nessuno, nemmeno il tuo operatore internet, può vedere che questo telefono ha scaricato i tassi. Serve l\'app gratuita Orbot, connessa, su questo telefono.</string>
     <string name="rates_tor_failed">Tor non risponde: apri Orbot, connettiti e riprova.</string>
-    <string name="rates_online_un">%1$s dall\'ONU (cambi del %2$s)</string>
+    <string name="rates_online_un">%1$s dalle Nazioni Unite (tassi: %2$s)</string>
     <string name="done_setup_title">Tutto pronto!</string>
     <string name="done_setup_text">È tutto in ordine. Ora puoi iniziare a usare l\'app.</string>
     <string name="done_start">Inizia</string>
@@ -633,8 +701,6 @@
         <item quantity="other">%1$d movimenti</item>
     </plurals>
     <string name="place">Luogo</string>
-    <string name="place_optional">Luogo (facoltativo)</string>
-    <string name="place_hint">Negozio, locale o sito online</string>
     <string name="entries_look">Aspetto dei movimenti</string>
     <string name="entries_look_hint">Scegli cosa mostra ogni movimento. L\'anteprima è il tuo movimento più recente.</string>
     <string name="row_title">Riga grande</string>
@@ -642,32 +708,17 @@
     <string name="row_nothing">Niente</string>
     <string name="linked_for">Per: %1$s</string>
     <string name="typed_in">Scritto in</string>
-    <string name="translation_in">In %1$s</string>
     <string name="translation_auto_hint">Tradotto in automatico sul telefono: correggilo se serve.</string>
-    <string name="link_add">Collega a un altro movimento (commissione, rimborso)</string>
-    <string name="link_title">A quale movimento?</string>
     <string name="link_kind_fee">È la sua commissione</string>
     <string name="link_kind_refund">È il suo rimborso</string>
     <string name="link_fee_of">Commissione di</string>
     <string name="link_refund_of">Rimborso di</string>
     <string name="link_remove">Scollega</string>
-    <string name="fee_no_category_hint">Non serve la categoria: conta tra le Commissioni.</string>
     <string name="linked_entries">Collegati</string>
-    <string name="add_fee">Aggiungi commissione</string>
-    <string name="add_refund">Aggiungi rimborso</string>
     <string name="link_kind_fee_short">Commissione</string>
     <string name="link_kind_refund_short">Rimborso</string>
     <string name="via">Tramite</string>
-    <string name="via_optional">Tramite (facoltativo)</string>
     <string name="via_add">Aggiungi</string>
-    <string name="via_add_first">PayPal, Wise…</string>
-    <string name="via_new">Nuova piattaforma di pagamento</string>
-    <string name="via_hint">Per i servizi con cui paghi senza tenerci soldi: i soldi escono comunque dal conto che scegli.</string>
-    <string name="via_manage">Piattaforme di pagamento</string>
-    <string name="via_manage_hint">PayPal, Wise e simili, usati solo per pagare</string>
-    <string name="via_none">Ancora nessuna piattaforma.</string>
-    <string name="via_delete_title">Eliminare «%1$s»?</string>
-    <string name="via_delete_text">I movimenti pagati tramite %1$s restano come sono, solo senza «tramite %1$s».</string>
     <string name="onb_platforms_title">PayPal, Wise e simili</string>
     <string name="onb_platforms_text">Alcune persone pagano tramite servizi come PayPal o Wise senza tenerci soldi: i soldi escono dalla carta o dal conto. Lo fai anche tu?</string>
     <string name="onb_platforms_yes">Sì, a volte pago tramite questi</string>
@@ -704,14 +755,11 @@
     <string name="debt_paid_of">Rimborsati %1$s su %2$s</string>
     <string name="debt_from_entry">Da: %1$s (%2$s)</string>
     <string name="debt_mark_settled">Saldato</string>
-    <string name="debt_mark_settled_title">Segnare come saldato?</string>
-    <string name="debt_mark_settled_text">Esce dall\'elenco senza registrare un movimento (ad es. pagato in contanti, o lasciato perdere). Puoi riaprirlo da «saldati».</string>
     <string name="debt_log_repayment">Rimborso</string>
     <string name="debt_settled_by_hand">Saldato a mano</string>
     <string name="debt_settled_by_hand_hint">Chiuso senza un movimento che lo rimborsi</string>
     <string name="debt_delete_title">Eliminare questo credito/debito?</string>
     <string name="debt_delete_text">I movimenti che lo hanno rimborsato restano, solo non più collegati.</string>
-    <string name="debt_repay_link">Salda un credito o debito</string>
     <string name="debt_repay_from">Rimborso da %1$s</string>
     <string name="debt_repay_to">Rimborso a %1$s</string>
     <string name="debt_save_closes">Quando salvi, è rimborsato del tutto: sparirà da Crediti e debiti.</string>
@@ -721,13 +769,13 @@
     <string name="debt_pick_debt">A chi stai restituendo i soldi?</string>
     <string name="debt_pick_none">Niente di aperto di questo tipo.</string>
     <string name="debts_channel">Crediti e debiti</string>
-    <string name="debts_overdue_title">Crediti e debiti scaduti</string>
+    <string name="debts_overdue_title">Crediti e debiti in scadenza o scaduti</string>
     <string name="debt_alert_owes_me">%1$s ti deve ancora</string>
     <string name="debt_alert_i_owe">Devi ancora a %1$s</string>
     <string name="debt_alerts_title">Crediti e debiti scaduti</string>
-    <string name="debt_alerts_hint">Una notifica quando passa la scadenza e non è stato rimborsato</string>
+    <string name="debt_alerts_hint">Una notifica se alla scadenza un credito o un debito non è ancora saldato</string>
     <string name="people_title">Persone</string>
-    <string name="people_hint">La tua rubrica per crediti e debiti</string>
+    <string name="people_hint">La tua rubrica: crediti, debiti, soldi inviati e ricevuti</string>
     <string name="people_empty">Ancora nessuna persona. Tocca + per aggiungerne una, o sceglila dai contatti.</string>
     <string name="person_new">Nuova persona</string>
     <string name="person_edit">Modifica persona</string>
@@ -736,7 +784,7 @@
     <string name="person_from_contacts">Scegli dai contatti del telefono</string>
     <string name="person_private_hint">Resta solo in questa app, su questo telefono.</string>
     <string name="person_owes_you">Ti deve %1$s</string>
-    <string name="person_you_owe">Gli devi %1$s</string>
+    <string name="person_you_owe">Devi %1$s</string>
     <string name="person_call">Chiama</string>
     <string name="person_message">Messaggio</string>
     <string name="person_email">E-mail</string>
@@ -745,15 +793,9 @@
     <string name="split_title">Dividi con altri</string>
     <string name="split_with">Con chi l\'hai diviso?</string>
     <string name="split_include_me">Pago anche io la mia parte</string>
-    <string name="split_result">%1$s a testa · in tutto ti devono %2$s</string>
     <string name="split_confirm">Crea i crediti</string>
     <string name="home_layout">Pannelli della Home</string>
     <string name="home_layout_hint">La tua Home così com\'è: sposta, ridimensiona e nascondi i pannelli</string>
-    <string name="home_layout_explain">Sposta i pannelli su o giù con le frecce; l\'interruttore li nasconde o li mostra. La Home segue questo ordine.</string>
-    <string name="home_panels">Pannelli</string>
-    <string name="home_layout_reset">Torna all\'ordine originale</string>
-    <string name="move_up">Sposta su</string>
-    <string name="move_down">Sposta giù</string>
     <string name="sort_title">Ordina</string>
     <string name="sort_most_used">Più usate</string>
     <string name="sort_az">A → Z</string>
@@ -765,42 +807,32 @@
     <string name="split_too_much">Le parti superano il totale della spesa.</string>
     <string name="foreign_fee">Commissione sui pagamenti in altra valuta (facoltativa)</string>
     <string name="foreign_fee_none">Nessuna</string>
-    <string name="foreign_fee_hint">Se la tua banca applica una commissione quando paghi all\'estero (es. 1%), scrivila qui. Le nuove spese pagate con questo conto partiranno con «Commissione o rimborso?» già su «C\'è una commissione» (a questa percentuale); scegli «Nessuno» quando torni a casa. Lascia vuoto se non ci sono commissioni.</string>
-    <string name="abroad_title">Pagato in valuta estera (+%1$s%%)</string>
-    <string name="abroad_hint">Aggiunge la commissione della carta, collegata a questo pagamento. Resta attivo per questa carta finché non lo spegni.</string>
-    <string name="abroad_on">Quando salvi, si aggiunge anche la commissione di %1$s.</string>
+    <string name="foreign_fee_hint">Se la tua banca applica una commissione quando paghi all\'estero (es. 1%), scrivila qui. La prima volta che aggiungi «Commissione pagata» (in «Opzioni aggiuntive») a una nuova spesa con questo conto, l\'app usa questa percentuale, e le spese successive partono già così. Quando torni a casa, apri «Commissione pagata» e tocca «Togli». Lascia vuoto se non ci sono commissioni.</string>
 
     <!-- 1.9.0 -->
     <string name="fee_sub">Commissione sul pagamento</string>
     <string name="locked">Bloccato</string>
-    <string name="fee_locked_hint">Conto, tramite e data sono quelli del pagamento: se lo modifichi, si aggiornano da soli.</string>
+    <string name="fee_locked_hint">Conto e data sono quelli del pagamento: se lo modifichi, si aggiornano da soli.</string>
     <string name="fees_locked_hint">La usa l\'app per le commissioni collegate a un pagamento. Non si può modificare.</string>
-    <string name="links_optional">Collegamenti (facoltativo)</string>
     <string name="link_add_title">Collega a un altro movimento</string>
-    <string name="link_add_hint">È la commissione o il rimborso di un pagamento già salvato</string>
     <string name="debt_repay_title">Salda un credito o un debito</string>
-    <string name="debt_repay_hint">Qualcuno ti restituisce dei soldi, o tu li restituisci a qualcuno</string>
-    <string name="extra_title">Commissione o rimborso?</string>
     <string name="extra_none">Nessuno</string>
-    <string name="extra_fee">C\'è una commissione</string>
-    <string name="extra_refund">C\'è un rimborso</string>
     <string name="extra_seg_fee">Commissione</string>
     <string name="extra_seg_refund">Rimborso</string>
     <string name="extra_fee_amount">Importo della commissione</string>
     <string name="extra_refund_amount">Importo del rimborso</string>
-    <string name="extra_fee_hint">Salvata insieme al pagamento: categoria Commissioni, stesso conto, stessa data e stesso tramite.</string>
-    <string name="extra_fee_hint_card">Questa carta ha una commissione sui pagamenti in altra valuta: resta scelta per le prossime spese con la carta, finché scegli «Nessuno». Salvata insieme al pagamento, categoria Commissioni.</string>
     <string name="extra_refund_to">Arriva su</string>
     <string name="extra_refund_note">Da chi (facoltativo)</string>
-    <string name="extra_refund_note_hint">Es. la banca, un amico</string>
-    <string name="err_extra_amount">Scrivi l\'importo della commissione o del rimborso (o scegli «Nessuno»).</string>
+    <string name="extra_refund_note_hint">es. la banca, un amico</string>
+    <string name="err_extra_amount">Scrivi l\'importo della commissione o del rimborso, oppure toglilo in «Opzioni aggiuntive».</string>
     <string name="delete_with_fees">Verrà eliminata anche la commissione collegata.</string>
     <string name="filter_all">Tutti</string>
+    <string name="filter_all_f">Tutte</string>
     <string name="filter_refunds">Rimborsi di un pagamento</string>
     <string name="filter_with_linked">Con commissione o rimborso collegati</string>
     <string name="filter_debts">Saldano un credito o debito</string>
     <string name="filter_links">Collegamenti</string>
-    <string name="period_always">Sempre</string>
+    <string name="period_always">Da sempre</string>
     <string name="categories_and_subs">Categorie e sottocategorie</string>
     <string name="show_subcategories">Mostra sottocategorie</string>
     <string name="settings_search_hint">Cerca nelle impostazioni</string>
@@ -808,10 +840,10 @@
     <string name="foreign_fee_title">Commissione sui pagamenti in altra valuta</string>
     <string name="category_order">Ordine delle categorie</string>
     <string name="category_translations">Nomi in italiano e inglese</string>
-    <string name="month_top">Dove hai speso di più</string>
+    <string name="month_top">Per cosa hai speso di più</string>
     <string name="home_empty_budget">Appare quando imposti un budget.</string>
     <string name="home_empty_goals">Appare quando crei un obiettivo.</string>
-    <string name="home_empty_upcoming">Appare quando un ricorrente scade nei prossimi giorni.</string>
+    <string name="home_empty_upcoming">Appare quando un movimento ricorrente scade nei prossimi giorni.</string>
     <string name="home_reset_short">Ripristina</string>
     <string name="home_editor_hint">Questa è la tua Home. Tieni premuto un pannello (o trascina ⋮⋮) per spostarlo. − e + o la barretta sotto cambiano la grandezza. L\'occhio lo nasconde.</string>
     <string name="home_move">Sposta</string>
@@ -826,7 +858,7 @@
     <string name="tour_back">Indietro</string>
     <string name="tour_next">Avanti</string>
     <string name="tour_done">Fine</string>
-    <string name="tour_welcome_title">Un giro veloce</string>
+    <string name="tour_welcome_title">Un tour veloce</string>
     <string name="tour_welcome_text">In un minuto ti mostro i comandi principali della Home. Puoi saltare quando vuoi e rivedere il tour in Impostazioni → Guida.</string>
     <string name="tour_panels_title">I pannelli</string>
     <string name="tour_panels_text">Saldo totale, mese, budget, conti, crediti e debiti, ultimi movimenti… Tocca un pannello per aprirne i dettagli. Puoi spostarli, ingrandirli o nasconderli in Impostazioni → Home.</string>
@@ -841,7 +873,7 @@
     <string name="tour_tabs_title">Le tre schede</string>
     <string name="tour_tabs_text">Home per il riepilogo, Movimenti per l\'elenco completo con ricerca e filtri, Grafici per vedere dove vanno i soldi (e i tuoi viaggi).</string>
     <string name="tour_end_title">Tutto qui!</string>
-    <string name="tour_end_text">Movimenti e Grafici hanno il loro giro: parte la prima volta che li apri. Per qualsiasi dubbio apri Impostazioni → Guida: scrivi cosa vuoi fare e ti spiega come, passo per passo.</string>
+    <string name="tour_end_text">Movimenti e Grafici hanno il loro tour: parte la prima volta che li apri. Per qualsiasi dubbio apri Impostazioni → Guida: scrivi cosa vuoi fare e ti spiega come, passo per passo.</string>
     <string name="tour_step_of">Passo %1$d di %2$d</string>
     <string name="tour_set_intro_title">Le Impostazioni</string>
     <string name="tour_set_intro_text">Qui configuri tutta l\'app. Ti mostro dove si trova ogni cosa: la pagina scorre da sola.</string>
@@ -862,7 +894,7 @@
     <string name="tour_set_privacy_title">Privacy e sicurezza</string>
     <string name="tour_set_privacy_text">PIN, impronta, importi nascosti all\'apertura e app nascosta nella schermata delle app recenti.</string>
     <string name="tour_set_about_title">Lingua e informazioni</string>
-    <string name="tour_set_about_text">In fondo scegli la lingua e trovi la versione e il codice sorgente: l\'app è libera e chiunque può controllarla.</string>
+    <string name="tour_set_about_text">In fondo scegli la lingua e trovi la versione e il codice sorgente: l\'app è software libero e chiunque può controllarla.</string>
     <string name="tour_entries_intro_title">La scheda Movimenti</string>
     <string name="tour_entries_intro_text">Qui c\'è l\'elenco completo di tutto quello che hai registrato, dal più recente. Vediamo i comandi.</string>
     <string name="tour_entries_search_title">Cerca</string>
@@ -894,7 +926,7 @@
     <string name="guide_title">Guida all\'app</string>
     <string name="guide_hint">Come funziona ogni schermata e come fare ogni cosa, passo per passo</string>
     <string name="guide_tour_title">Tour rapido</string>
-    <string name="guide_tour_hint">Rivedi la presentazione dei comandi (Home, Movimenti, Grafici)</string>
+    <string name="guide_tour_hint">Rivedi il tour della Home (gli altri tour sono nella guida)</string>
     <string name="guide_tour_text">I comandi di ogni scheda, uno alla volta, in un minuto.</string>
     <string name="guide_tour_start">Avvia</string>
     <string name="guide_search_label">Cosa vuoi fare?</string>
@@ -920,12 +952,12 @@
     <string name="guide_edit_delete_title">Modificare o eliminare un movimento</string>
     <string name="guide_edit_delete_body">• Tocca un movimento per vederne tutti i dettagli.\n• «Modifica movimento», in basso, apre il modulo per cambiarlo.\n• Per eliminarlo: nel modulo tocca il cestino in alto.\n• Per eliminarne tanti insieme: in Movimenti tocca il cestino in alto (o tieni premuto un movimento), seleziona e conferma.\nL\'app chiede sempre conferma prima di eliminare. Se elimini un acquisto, se ne va anche la sua commissione.</string>
     <string name="guide_search_filter_title">Cercare e filtrare i movimenti</string>
-    <string name="guide_search_filter_body">Nella scheda Movimenti:\n• La ricerca trova parole nella descrizione, nella città, nel negozio, nel negozio online, nella categoria o nel conto, ma anche importi («85» trova da 85,00 a 85,99; «85,90» quello esatto) e date («ieri», «novembre», «15/11»).\n• «Filtri» apre i menu: tipo, periodo, conti, categorie e sottocategorie, città, negozio, negozio online, persone, collegamenti. Puoi spuntare più voci.\n• I filtri attivi compaiono come etichette sopra l\'elenco: toccane una per toglierla. Anche un paese o «Ovunque» aperti dalla mappa compaiono lì.\n• Con un filtro attivo vedi anche il totale di entrate e uscite trovate.</string>
+    <string name="guide_search_filter_body">Nella scheda Movimenti:\n• La ricerca trova parole nella descrizione, nella città, nel negozio, nel negozio online, nella categoria o nel conto, ma anche importi («85» trova da 85,00 a 85,99; «85,90» quello esatto) e date («ieri», «novembre», «15/11»).\n• «Filtri» apre i menu: tipo, periodo, conti, categorie e sottocategorie, città, viaggi, negozio, negozio online, persone, collegamenti. Puoi spuntare più voci.\n• I filtri attivi compaiono come etichette sopra l\'elenco: toccane una per toglierla. Anche un paese o «Ovunque» aperti dalla mappa compaiono lì.\n• Con un filtro attivo vedi anche il totale di entrate e uscite trovate.</string>
 
     <string name="guide_accounts_title">Conti: aggiungere, modificare, correggere il saldo</string>
-    <string name="guide_accounts_body" formatted="false">Impostazioni → Dati → Conti.\n• + aggiunge un conto: nome, tipo (banca, carta, contanti…), valuta, colore e saldo di partenza. Un conto «Cripto» contiene invece monete (vedi «Cripto: le tue monete»).\n• Tocca un conto per modificarlo.\n• «Correggi il saldo di oggi»: se il saldo dell\'app non è quello vero, scrivi quello vero e l\'app sistema il saldo iniziale.\n• «Commissione sui pagamenti in altra valuta»: per le carte che la applicano (es. 1%), così le spese all\'estero la aggiungono da sole.\n• «Archivia»: il conto sparisce dai nuovi movimenti, ma lo storico resta.</string>
+    <string name="guide_accounts_body" formatted="false">Impostazioni → Dati → Conti.\n• + aggiunge un conto: nome, tipo (banca, carta, contanti…), valuta, colore e saldo di partenza. Un conto «Cripto» contiene invece monete (vedi «Cripto: le tue monete»).\n• Tocca un conto per modificarlo.\n• «Correggi il saldo di oggi»: se il saldo dell\'app non è quello vero, scrivi quello vero e l\'app sistema il saldo iniziale.\n• «Commissione sui pagamenti in altra valuta»: per le carte che la applicano (es. 1%): aggiungi «Commissione pagata» a una spesa e le successive con quella carta partono già così, finché non la togli.\n• «Archivia»: il conto sparisce dai nuovi movimenti, ma lo storico resta.</string>
     <string name="guide_currencies_title">Valute e tassi di cambio</string>
-    <string name="guide_currencies_body">Impostazioni → Dati → Valute.\n• Valuta principale: quella in cui vedi i totali.\n• Ogni altra valuta ha un tasso di cambio: scrivilo a mano oppure tocca «Aggiorna i tassi da internet» (cambi ufficiali della Banca Centrale Europea e delle Nazioni Unite).\n• «Aggiorna automaticamente»: ogni giorno o ogni settimana, se vuoi.\n• «Scarica tramite Tor (Orbot)»: scarica i cambi senza mostrare il tuo indirizzo.\nI conti in altra valuta mostrano anche il valore convertito.</string>
+    <string name="guide_currencies_body">Impostazioni → Dati → Valute.\n• Valuta principale: quella in cui vedi i totali.\n• Ogni altra valuta ha un tasso di cambio: scrivilo a mano oppure tocca «Aggiorna i tassi da internet» (tassi ufficiali della Banca Centrale Europea e delle Nazioni Unite).\n• «Aggiorna automaticamente»: ogni giorno, settimana o mese, se vuoi.\n• «Scarica tramite Tor (Orbot)»: scarica i tassi senza mostrare il tuo indirizzo.\nI conti in altra valuta mostrano anche il valore convertito.</string>
     <string name="guide_split_accounts_title">Un pagamento fatto con più conti</string>
     <string name="guide_split_accounts_body">Se hai pagato con due conti (es. metà carta e metà contanti):\n1. Nel nuovo movimento (Spesa) apri «Opzioni aggiuntive» e accendi «Dividi tra più conti».\n2. Sotto «Pagato con» scrivi quanto è uscito da ogni conto.\n3. La somma deve essere uguale al totale: l\'app te lo segnala.\nÈ diverso da «Dividi con altri», che serve quando paghi tu anche per altre persone.</string>
     <string name="guide_fees_title">Commissioni e rimborsi di un pagamento</string>
@@ -934,20 +966,20 @@
     <string name="guide_categories_title">Categorie e sottocategorie</string>
     <string name="guide_categories_body">Impostazioni → Dati → Categorie.\n• Spese ed Entrate hanno categorie separate (scegli in alto).\n• + crea una categoria; toccane una per cambiarne nome, icona e colore, o per archiviarla.\n• Dentro una categoria aggiungi le sottocategorie (es. Trasporti › Treno).\n• Icona: mentre scrivi il nome, l\'app ne sceglie una adatta. Toccala per sceglierla da tutto il menu, con una ricerca (es. «taxi», «caffè»).\n• «Chiedi la persona»: i suoi movimenti chiedono anche a chi sono andati o da chi sono arrivati i soldi (ce l\'hanno anche le sottocategorie).\n• Il tasto in alto a destra le ordina: più usate, A→Z, Z→A, recenti.\n• Mentre scrivi un movimento, «+» nell\'elenco delle categorie crea al momento una categoria o una sottocategoria.\n• Se scrivi un nome in un\'altra lingua, l\'app lo riconosce e lo traduce: italiano e inglese sono sempre pronti.</string>
     <string name="guide_row_look_title">Come appaiono i movimenti</string>
-    <string name="guide_row_look_body">Impostazioni → Dati → Movimenti → Aspetto dei movimenti.\n• Scegli cosa mostrano la riga grande e quella piccola di ogni movimento: categoria, sottocategoria, descrizione o luogo.\n• Il cursore cambia la grandezza delle righe.\n• L\'anteprima mostra subito il risultato.\nNella stessa pagina ci sono i promemoria dei ricorrenti e dei crediti scaduti.</string>
+    <string name="guide_row_look_body">Impostazioni → Dati → Movimenti → Aspetto dei movimenti.\n• Scegli cosa mostrano la riga grande e quella piccola di ogni movimento: categoria, sottocategoria, descrizione o luogo.\n• Il cursore cambia la grandezza delle righe.\n• L\'anteprima mostra subito il risultato.\nNella stessa pagina ci sono i promemoria dei movimenti ricorrenti e dei crediti scaduti.</string>
 
     <string name="guide_budget_title">Budget mensile</string>
     <string name="guide_budget_body">Impostazioni → Dati → Budget.\n• Imposta un limite per tutte le spese del mese, per una categoria o per una sottocategoria.\n• La Home mostra quanto hai già speso: verde, arancione vicino al limite, rosso oltre.\n• Il conteggio riparte ogni mese.</string>
     <string name="guide_goals_title">Obiettivi di risparmio</string>
     <string name="guide_goals_body">Impostazioni → Dati → Obiettivi di risparmio.\n1. Tocca + e scrivi il nome, la cifra da raggiungere e, se vuoi, una data.\n2. Scegli se contare a mano («Aggiungi» / «Togli») o seguire il saldo di un conto.\n3. Con una data, l\'app ti dice quanto mettere da parte ogni mese.\nGli obiettivi compaiono anche in Home.</string>
     <string name="guide_recurring_title">Spese ed entrate ricorrenti</string>
-    <string name="guide_recurring_body">Impostazioni → Dati → Movimenti ricorrenti.\n• Per affitto, stipendio, abbonamenti: importo, categoria, conto, ogni quanto (settimana, mese, anno) e la prima data.\n• Quando arriva la data, l\'app aggiunge il movimento da sola.\n• Promemoria: in Impostazioni → Dati → Movimenti accendi «Promemoria dei ricorrenti» per una notifica il giorno stesso o quello prima, all\'ora che scegli.</string>
+    <string name="guide_recurring_body">Impostazioni → Dati → Movimenti ricorrenti.\n• Per affitto, stipendio, abbonamenti: importo, categoria, conto, ogni quanto (settimana, mese, anno) e la prima data.\n• Quando arriva la data, l\'app aggiunge il movimento da sola.\n• Promemoria: in Impostazioni → Dati → Movimenti accendi «Promemoria dei movimenti ricorrenti» per una notifica il giorno stesso o quello prima, all\'ora che scegli.</string>
     <string name="guide_debts_title">Crediti e debiti</string>
     <string name="guide_debts_body">Tiene traccia di chi ti deve soldi e a chi li devi tu.\n1. Apri il pannello in Home (o Impostazioni → Dati → Crediti e debiti) e tocca +.\n2. Scegli Mi deve o Devo io, la persona, l\'importo, il motivo e, se vuoi, una scadenza.\n3. Quando ti restituiscono i soldi tocca «+ Rimborso»: si apre il movimento già compilato. Salvato, il credito si chiude da solo.\n• «Saldato» registra l\'entrata sul conto che scegli e lo chiude (o lo chiude senza movimento, se lasciato perdere).\n• I chiusi restano in «Mostra saldati».\n• Con una scadenza puoi ricevere un avviso ogni giorno finché non è saldato.</string>
     <string name="guide_split_people_title">Dividere una spesa o il conto con altri</string>
     <string name="guide_split_people_body">Hai pagato tu anche per altre persone o per gli amici (una cena, il conto al ristorante, una casa vacanze…)?\n1. Apri il movimento e tocca «Dividi con altri».\n2. Scegli le persone (e se paghi anche tu la tua parte).\n3. L\'app propone parti uguali: puoi cambiarle una per una.\n4. Conferma: ognuno compare in Crediti e debiti con quello che ti deve.</string>
     <string name="guide_people_title">Persone (rubrica)</string>
-    <string name="guide_people_body">Impostazioni → Dati → Persone: la rubrica per crediti e debiti e per i soldi che mandi o ricevi.\n• Aggiungi nome, telefono, e-mail e una nota, oppure «Scegli dai contatti del telefono».\n• Accanto a ogni persona: quanto le hai inviato e quanto hai ricevuto.\n• Da una persona puoi chiamare o scrivere un messaggio o un\'e-mail.\nL\'app non legge i tuoi contatti: riceve solo quello che scegli tu.</string>
+    <string name="guide_people_body">Impostazioni → Dati → Persone: la rubrica per crediti e debiti e per i soldi che mandi o ricevi.\n• Aggiungi nome, telefono, e-mail e una descrizione, oppure «Scegli dai contatti del telefono».\n• Accanto a ogni persona: quanto le hai inviato e quanto hai ricevuto.\n• Da una persona puoi chiamare o scrivere un messaggio o un\'e-mail.\nL\'app non legge i tuoi contatti: riceve solo quello che scegli tu.</string>
 
     <string name="guide_charts_title">Grafici</string>
     <string name="guide_charts_body">La scheda Grafici mostra dove vanno i soldi.\n• In alto scegli il periodo (settimana, mese, anno o tutto); le frecce vanno avanti e indietro.\n• I totali mostrano entrate, uscite e differenza del periodo.\n• Il grafico a torta mostra le spese per categoria: nell\'elenco sotto, tocca una categoria per vedere le sottocategorie o i suoi movimenti.\n• Il piccolo tasto della valuta accanto a «Spese per categoria» («€ ▾») mostra l\'elenco nella valuta principale, in un\'altra, o «Come pagato». «≈» segna gli importi convertiti al cambio.\n• «Persone» mostra quanto hai inviato e ricevuto da ogni persona: toccane una per i movimenti.\n• Le barre mostrano le spese nel tempo, giorno per giorno o mese per mese.\n• «Dove hai speso» mostra su una mappa le città dove hai speso; sotto ci sono i tuoi viaggi.\n• «Riepilogo», in alto, apre il resoconto del mese.</string>
@@ -955,12 +987,12 @@
     <string name="guide_summary_body">• Riepilogo mensile (dalla Home tocca «Questo mese», oppure Impostazioni → Esporta): entrate, uscite, categorie e movimenti del mese.\n• «Esporta in Excel» (Impostazioni → Esporta): crea un file con tutti i movimenti, da aprire sul computer.</string>
 
     <string name="guide_import_title">Importare l\'estratto conto della banca</string>
-    <string name="guide_import_body">1. Scarica dal sito o dall\'app della tua banca il file dei movimenti (PDF, CSV, Excel, OFX, QIF, CAMT.053 o MT940).\n2. Impostazioni → Importa estratto conto → «Scegli il file».\n3. La prima volta che usi un file PDF, CSV o Excel, conferma quali colonne sono data, descrizione e importo: l\'app le indovina e tu controlli l\'anteprima. Poi se lo ricorda.\n4. Scegli in quale conto vanno.\n5. Controlla le righe: quelle arancioni chiedono una decisione. Tocca una riga per cambiarla: la stessa scelta va alle righe simili.\n6. Tocca «Importa». Le righe ancora da decidere vanno in «Da gestire».\nLe righe già importate vengono saltate e i trasferimenti tra i tuoi conti riconosciuti. Il file viene letto solo sul telefono.</string>
+    <string name="guide_import_body">1. Scarica dal sito o dall\'app della tua banca il file dei movimenti (PDF, CSV, Excel, OFX, QIF, CAMT.053 o MT940).\n2. Impostazioni → Importa → Importa estratto conto → «Scegli il file».\n3. La prima volta che usi un file PDF, CSV o Excel, conferma quali colonne sono data, descrizione e importo: l\'app le indovina e tu controlli l\'anteprima. Poi se lo ricorda.\n4. Scegli in quale conto vanno.\n5. Controlla le righe: quelle arancioni chiedono una decisione. Tocca una riga per cambiarla: la stessa scelta va alle righe simili.\n6. Tocca «Importa». Le righe ancora da decidere vanno in «Da gestire».\nLe righe già importate vengono saltate e i trasferimenti tra i tuoi conti riconosciuti. Il file viene letto solo sul telefono.</string>
     <string name="guide_inbox_title">Da gestire</string>
     <string name="guide_inbox_body">Il punto di domanda in Home diventa arancione quando qualcosa aspetta una tua decisione: righe dell\'estratto conto senza categoria, possibili doppioni, saldi da controllare.\n• Apri «Da gestire» e decidi riga per riga, oppure scartala.\n• Quando è grigio non c\'è niente da fare.</string>
 
     <string name="guide_home_editor_title">Personalizzare la Home</string>
-    <string name="guide_home_editor_body">Impostazioni → Home → Pannelli della Home mostra la tua Home vera.\n• Tieni premuto un pannello (o trascina la maniglia ⋮⋮) e spostalo su o giù.\n• − e + (o trascina la barretta sotto) cambiano la grandezza: piccolo, normale, grande.\n• L\'occhio lo nasconde: resta nell\'editor, sbiadito, per riattivarlo.\n• «Ripristina» torna all\'ordine iniziale.</string>
+    <string name="guide_home_editor_body">Impostazioni → Home → Pannelli della Home mostra la tua Home vera.\n• Tieni premuto un pannello (o trascina la maniglia ⋮⋮) e spostalo su o giù.\n• − e + (o trascina la barretta sotto) cambiano la grandezza: piccolo, normale, grande.\n• L\'occhio lo nasconde: resta nell\'editor, sbiadito, per riattivarlo.\n• «Ripristina» torna alla disposizione iniziale.</string>
     <string name="guide_themes_language_title">Tema e lingua</string>
     <string name="guide_themes_language_body">• Impostazioni → Tema: cinque temi, scorri per vederli. «Tema chiaro automatico» segue il telefono.\n• Impostazioni → Lingua: italiano, inglese o quella del telefono.\nI nomi delle categorie cambiano lingua insieme all\'app.</string>
     <string name="guide_settings_search_title">Trovare un\'impostazione</string>
@@ -979,10 +1011,7 @@
     <string name="place_country">Paese</string>
     <string name="place_country_title">Paese</string>
     <string name="place_online">Online</string>
-    <string name="place_online_hint">Comprato su un sito o un\'app</string>
-    <string name="trip_pick_hint">Il viaggio di quel giorno è evidenziato. I viaggi si creano in Grafici, sotto la mappa.</string>
     <string name="trip_status_past">Passato</string>
-    <string name="trip_covers_day">Quel giorno</string>
     <plurals name="trip_in_days">
         <item quantity="one">Domani</item>
         <item quantity="other">Tra %1$d giorni</item>
@@ -995,16 +1024,26 @@
     <string name="check_nothing_missing">Non manca niente</string>
     <string name="check_not_matching">Qualcosa non torna</string>
     <string name="check_found">%1$d righe su %2$d sono già nell\'app</string>
+    <plurals name="check_found_n">
+        <item quantity="one">%1$d riga su %2$d è già nell\'app</item>
+        <item quantity="many">%1$d righe su %2$d sono già nell\'app</item>
+        <item quantity="other">%1$d righe su %2$d sono già nell\'app</item>
+    </plurals>
     <string name="check_bank_at">Banca al %1$s</string>
     <string name="check_app_at">App al %1$s</string>
     <string name="check_difference">Differenza</string>
     <string name="check_bank_missing">Questo file non dice il saldo della banca. Se vuoi confrontarlo, scrivilo qui (lo trovi nell\'estratto conto).</string>
     <string name="check_bank_type">Saldo della banca al %1$s</string>
     <string name="check_explained">Aggiungendo queste %1$d righe il saldo torna uguale a quello della banca ✓</string>
+    <plurals name="check_explained_n">
+        <item quantity="one">Aggiungendo questa riga il saldo torna uguale a quello della banca ✓</item>
+        <item quantity="many">Aggiungendo queste %1$d righe il saldo torna uguale a quello della banca ✓</item>
+        <item quantity="other">Aggiungendo queste %1$d righe il saldo torna uguale a quello della banca ✓</item>
+    </plurals>
     <string name="check_parts">Da dove viene la differenza</string>
     <string name="check_parts_whole">Insieme fanno tutta la differenza, al centesimo ✓</string>
     <string name="check_likely_title">Probabilmente qui: importo diverso</string>
-    <string name="check_likely_text">Il saldo della banca comprende già %1$s che l\'estratto conto non elenca ancora. Nell\'app la voce più vicina è questa, segnata %2$s: probabilmente è lo stesso pagamento. Controlla lo scontrino o l\'app della banca, poi toccala per correggerla.</string>
+    <string name="check_likely_text">Il saldo della banca comprende già %1$s che l\'estratto conto non elenca ancora. Nell\'app il movimento più vicino è questo, segnato %2$s: probabilmente è lo stesso pagamento. Controlla lo scontrino o l\'app della banca, poi toccalo per correggerlo.</string>
     <string name="check_different_title">Importo diverso (%1$d)</string>
     <string name="check_different_hint">È lo stesso movimento, ma l\'importo non è uguale. Tocca per correggerlo.</string>
     <string name="check_bank_and_app">Banca %1$s · App %2$s</string>
@@ -1024,7 +1063,7 @@
         <item quantity="other">%1$d righe più vecchie non vengono confrontate: nell\'app il conto comincia il %2$s.</item>
     </plurals>
     <string name="check_missing_title">Mancano nell\'app (%1$d)</string>
-    <string name="check_missing_hint">Ci sono nell\'estratto conto ma non tra i tuoi movimenti</string>
+    <string name="check_missing_hint">Ci sono nell\'estratto conto ma non tra i tuoi movimenti.</string>
     <string name="check_show_all">Mostra tutte (%1$d)</string>
     <string name="check_only_app_title">Solo nell\'app (%1$d)</string>
     <string name="check_only_app_hint">Movimenti di questi giorni che la banca non mostra: forse segnati due volte o sul conto sbagliato. Tocca per controllare.</string>
@@ -1038,20 +1077,19 @@
         <item quantity="other">Aggiungi le %1$d righe mancanti</item>
     </plurals>
     <string name="guide_check_title">Trovare le spese dimenticate (controllo con l\'estratto conto)</string>
-    <string name="guide_check_body">1. Scarica l\'estratto conto dal sito o dall\'app della banca: va bene anche il PDF (non una scansione o una foto).\n2. Impostazioni → Importa → «Controlla con l\'estratto conto» e scegli il file.\n3. Scegli il conto: l\'app mette a confronto il saldo della banca con il suo e ti mostra le righe che mancano.\n4. «Aggiungi le righe mancanti» le porta nella solita revisione (categorie), poi le salva.\n5. «Da dove viene la differenza» la divide al centesimo: righe mancanti, importi diversi, voci solo nell\'app (magari doppie o sul conto sbagliato) e importi che la banca conta già senza elencarli.</string>
+    <string name="guide_check_body">1. Scarica l\'estratto conto dal sito o dall\'app della banca: va bene anche il PDF (non una scansione o una foto).\n2. Impostazioni → Importa → «Controlla con l\'estratto conto» e scegli il file.\n3. Scegli il conto: l\'app mette a confronto il saldo della banca con il suo e ti mostra le righe che mancano.\n4. «Aggiungi le righe mancanti» le porta nella solita revisione (categorie), poi le salva.\n5. «Da dove viene la differenza» la divide al centesimo: righe mancanti, importi diversi, movimenti solo nell\'app (magari doppi o sul conto sbagliato) e importi che la banca conta già senza elencarli.</string>
     <string name="keypad_delete">Cancella (tieni premuto: tutto)</string>
     <string name="keypad_done">Fatto</string>
     <string name="show_main_equivalent">Mostra l\'equivalente in %1$s</string>
     <string name="show_main_equivalent_hint">Gli importi si vedono nella valuta in cui hai pagato (es. US$ 50,00); sotto, in piccolo, quanto fanno in %1$s. Niente se hai pagato già in %1$s.</string>
     <string name="place_bought_online">Comprato online</string>
     <string name="place_store">Negozio</string>
-    <string name="place_store_hint">Negozio, locale, ristorante o sito</string>
+    <string name="place_store_hint">Negozio, locale o ristorante</string>
     <!-- 2.1: un pagamento diviso in categorie -->
     <string name="parts_toggle">Dividi in categorie</string>
-    <string name="parts_toggle_hint">Un solo pagamento, più cose: es. ingresso, drink e cibo</string>
-    <string name="parts_first_none">Scegli la categoria qui sopra</string>
+    <string name="parts_first_none">Prima scegli la categoria principale</string>
     <string name="parts_add">Aggiungi una parte</string>
-    <string name="parts_first_gets">Alla categoria qui sopra va il resto: %1$s</string>
+    <string name="parts_first_gets">Alla categoria principale va il resto: %1$s</string>
     <string name="parts_title">Diviso in</string>
     <string name="err_parts_none">Aggiungi almeno una parte, o spegni «Dividi in categorie».</string>
     <string name="err_parts_amount">Ogni parte ha bisogno di un importo.</string>
@@ -1078,8 +1116,8 @@
         <item quantity="one">C\'è %1$d movimento in quei giorni che non fa parte di nessun viaggio. Lo metto in questo?</item>
         <item quantity="other">Ci sono %1$d movimenti in quei giorni che non fanno parte di nessun viaggio. Li metto in questo?</item>
     </plurals>
-    <string name="trip_assign_yes">Sì, mettili</string>
-    <string name="trip_assign_no">No, grazie</string>
+    <string name="trip_assign_yes">Sì, metti nel viaggio</string>
+    <string name="trip_assign_no">Non ora</string>
     <string name="trip_delete_title">Eliminare questo viaggio?</string>
     <string name="trip_delete_text">I suoi movimenti restano: semplicemente non faranno più parte di un viaggio.</string>
     <string name="trip_spent">Speso</string>
@@ -1097,9 +1135,7 @@
     <string name="trip_of_limit">%1$s su %2$s</string>
     <string name="trip_label">Viaggio</string>
     <string name="trip_mark">Fa parte di un viaggio</string>
-    <string name="trip_add_to">Aggiungi a un viaggio</string>
     <string name="trip_none">Nessun viaggio</string>
-    <string name="trip_remove">Togli dal viaggio</string>
     <string name="filter_hide_trips">Nascondi viaggi</string>
     <!-- 2.1: mappa delle spese -->
     <string name="map_title">Dove hai speso</string>
@@ -1108,7 +1144,7 @@
     <string name="map_zoom_in">Ingrandisci</string>
     <string name="map_zoom_out">Rimpicciolisci</string>
     <string name="map_empty">Aggiungi la città alle spese («Dove», quando inserisci un movimento) per vederle qui.</string>
-    <string name="map_tap_hint">Tocca un punto per vedere quanto hai speso lì. Due dita per ingrandire.</string>
+    <string name="map_tap_hint">Tocca un segnaposto per vedere quanto hai speso lì. Due dita per ingrandire.</string>
     <plurals name="map_entries">
         <item quantity="one">%1$d movimento</item>
         <item quantity="other">%1$d movimenti</item>
@@ -1135,7 +1171,7 @@
     <string name="settle_close_only">Chiudi senza movimento</string>
     <!-- 2.1: tour e guida -->
     <string name="tour_charts_map_title">La mappa</string>
-    <string name="tour_charts_map_text">Un punto per ogni città dove hai speso, più grande dove hai speso di più. Tocca un punto per il totale, o un paese per tutto il paese; due dita per ingrandire.</string>
+    <string name="tour_charts_map_text">Un segnaposto per ogni città dove hai speso, più grande dove hai speso di più. Tocca un segnaposto per il totale, o un paese per tutto il paese; due dita per ingrandire.</string>
     <string name="tour_trips_intro_title">Viaggi</string>
     <string name="tour_trips_intro_text">Qui organizzi e segui i tuoi viaggi: quanto spendi, giorno per giorno e per categoria, con i tuoi limiti.</string>
     <string name="tour_trips_list_title">I tuoi viaggi</string>
@@ -1151,7 +1187,7 @@
     <string name="guide_settle_title">Segnare un credito come saldato</string>
     <string name="guide_settle_body">In Crediti e debiti tocca «Saldato» su un credito:\n1. Controlla l\'importo, il conto su cui sono arrivati i soldi e la data.\n2. Tocca «Registra entrata»: il movimento viene creato, collegato al credito, e il credito si chiude.\n• Per un tuo debito, «Registra uscita» apre il movimento pronto da salvare.\n• «Chiudi senza movimento» è per i soldi lasciati perdere.\n• Un credito chiuso a mano prima, senza niente registrato, mostra «Registra entrata» in «Mostra saldati»: un tocco e si sistema.</string>
     <string name="guide_map_title">Mappa delle spese</string>
-    <string name="guide_map_body">In Grafici, «Dove hai speso» mostra il mondo con un punto per ogni città, più grande dove hai speso di più (nel periodo scelto in alto).\n• Tocca un punto per vedere la città e il totale; tocca una città nell\'elenco per vederne i movimenti.\n• Tocca un paese dove hai speso, lontano dai punti: si colora e mostra il totale di tutto il paese, ogni città e la parte senza città precisa.\n• «Ovunque» è quello che hai comprato online senza un paese.\n• Con due dita ingrandisci; «Apri» mostra la mappa a tutto schermo.\n• Una città che l\'app non conosce: tocca «Posiziona», poi il suo punto sulla mappa. Un punto nel posto sbagliato: toccalo, poi «Posizione sbagliata?».\n• La mappa e le città sono dentro l\'app: funziona anche senza internet.</string>
+    <string name="guide_map_body">In Grafici, «Dove hai speso» mostra il mondo con un segnaposto per ogni città, più grande dove hai speso di più (nel periodo scelto in alto).\n• Tocca un segnaposto per vedere la città e il totale; tocca una città nell\'elenco per vederne i movimenti.\n• Tocca un paese dove hai speso, lontano dai segnaposto: si colora e mostra il totale di tutto il paese, ogni città e la parte senza città precisa.\n• «Ovunque» è quello che hai comprato online senza un paese.\n• Con due dita ingrandisci; «Apri» mostra la mappa a tutto schermo.\n• Una città che l\'app non conosce: tocca «Posiziona», poi il suo punto sulla mappa. Un segnaposto nel posto sbagliato: toccalo, poi «Posizione sbagliata?».\n• La mappa e le città sono dentro l\'app: funziona anche senza internet.</string>
     <string name="store_cities_title">Città dei negozi</string>
     <string name="store_cities_intro">I movimenti di prima hanno il negozio ma non la città. Dai una città a ogni negozio, una volta sola: tutti i suoi movimenti senza città la ricevono, e compaiono sulla mappa.</string>
     <string name="store_cities_done">Ogni negozio ha la sua città.</string>
@@ -1169,23 +1205,17 @@
     <string name="transfer_to_title">Su quale conto</string>
     <string name="more_options">Opzioni aggiuntive</string>
     <string name="trip_row">Viaggio</string>
-    <string name="extra_row">Commissione o rimborso</string>
     <string name="date_other">Altro giorno</string>
-    <string name="trips_all">Tutti i viaggi…</string>
-    <string name="options_other">Altro</string>
-    <string name="links_title">Collegamenti</string>
     <string name="linked_short">Collegato</string>
     <string name="debt_short">Credito o debito</string>
     <string name="trips_see_all">Tutti i viaggi</string>
     <string name="trips_none_in_period">Nessun viaggio in questo periodo.</string>
-    <string name="via_row">Pagato tramite</string>
     <string name="fee_row">Commissione pagata</string>
     <string name="refund_row">Rimborso ricevuto</string>
     <string name="none_f">Nessuna</string>
     <string name="fee_sheet_hint">Quanto ti hanno fatto pagare in più la banca o la carta per questo pagamento (es. all\'estero). Si salva insieme al pagamento, nella categoria Commissioni.</string>
     <string name="refund_sheet_hint">Soldi di questo pagamento che ti sono tornati indietro.</string>
     <string name="remove_it">Togli</string>
-    <string name="via_add_new">Nuova piattaforma</string>
     <string name="trip_from">Dal</string>
     <string name="trip_to">Al</string>
     <string name="refund_all">Tutto</string>
@@ -1194,7 +1224,7 @@
     <string name="country_anywhere">Ovunque</string>
     <string name="country_none_row">Ovunque (nessun paese)</string>
     <string name="type_crypto">Cripto</string>
-    <string name="err_transfer_crypto_both">Un trasferimento può avere un conto cripto solo da un lato</string>
+    <string name="err_transfer_crypto_both">Un trasferimento può avere un conto cripto solo da un lato.</string>
     <string name="crypto_transfer_hint">L\'importo è nella valuta dell\'altro conto. Le quantità di monete non cambiano da sole: aggiornale sul conto cripto.</string>
     <string name="crypto_offer_coins">Aggiornare le quantità di monete di %s?</string>
     <string name="crypto_open_coins">Apri monete</string>
@@ -1218,9 +1248,9 @@
     <string name="crypto_prices_failed">Impossibile scaricare i prezzi cripto</string>
     <string name="crypto_search_online">Cerca «%s» online (tramite Orbot)</string>
     <string name="crypto_searching">Ricerca tramite Tor…</string>
-    <string name="crypto_search_none">Nessuna moneta trovata online con quel nome</string>
+    <string name="crypto_search_none">Nessuna moneta trovata online con quel nome.</string>
     <string name="crypto_search_failed">La ricerca online non è riuscita. Riprova più tardi.</string>
-    <string name="crypto_search_tor_failed">Tor (Orbot) non è attivo: avvialo per cercare online</string>
+    <string name="crypto_search_tor_failed">Tor (Orbot) non è attivo: avvialo per cercare online.</string>
     <string name="crypto_manual_hint">Non è dalla lista: il prezzo non si può scaricare, scrivilo qui sotto</string>
     <string name="crypto_price_manual_hint">Scrivi il suo prezzo</string>
     <string name="crypto_coin_taken">Già in questo conto: toccala nella lista per cambiarne la quantità</string>
@@ -1252,7 +1282,6 @@
     <string name="chart_converted_note">≈ = convertito al cambio</string>
     <string name="online_shop">Negozio online</string>
     <string name="online_shop_hint">Sito o app, es. Amazon</string>
-    <string name="online_shop_same_empty">Il nome del negozio (scrivi prima il negozio)</string>
     <string name="online_same_as_store">Usa «%1$s»</string>
     <string name="online_group">Acquisti online</string>
     <string name="online_same_setting">«Usa …» già attivo</string>
@@ -1277,9 +1306,9 @@
     <string name="people_sent">Inviati</string>
     <string name="people_received">Ricevuti</string>
     <string name="guide_online_title">Acquisti online</string>
-    <string name="guide_online_body">Per quello che compri su un sito o in un\'app:\n1. Nel movimento apri «Opzioni aggiuntive» e accendi «Comprato online».\n2. Proprio sotto si apre «Negozio online»: scrivi il sito o l\'app (es. un\'app di consegne a domicilio). Dalla seconda volta l\'app propone quelli già usati.\n3. Se in «Negozio» hai scritto lo stesso nome, l\'interruttore «Usa …» lo copia.\n• Città e paese restano se li scrivi: il biglietto del cinema comprato sul suo sito ha la città del cinema. Senza paese, sulla mappa conta in «Ovunque».\n• Impostazioni → Dati → Movimenti → Acquisti online: «Usa …» può partire già acceso.\n• Quando importi un estratto conto, le righe dei negozi online già usati vengono segnate «Comprato online» da sole.\n• I movimenti che nelle versioni precedenti usavano «Tramite» (PayPal e simili) ora sono acquisti online con quel nome.\n• In Movimenti il filtro «Negozio online» li trova.</string>
+    <string name="guide_online_body">Per quello che compri su un sito o in un\'app:\n1. Nel movimento apri «Opzioni aggiuntive» e accendi «Comprato online».\n2. Proprio sotto si apre «Negozio online»: scrivi il sito o l\'app (es. un\'app di consegne a domicilio). Dalla seconda volta l\'app propone quelli già usati.\n3. Se in «Negozio» hai scritto lo stesso nome, l\'interruttore «Usa …» lo copia.\n• Città e paese restano se li scrivi: il biglietto del cinema comprato sul suo sito ha la città del cinema. Senza paese, sulla mappa conta in «Ovunque».\n• Impostazioni → Dati → Movimenti → Acquisti online: «Usa …» può partire già attivo.\n• Quando importi un estratto conto, le righe dei negozi online già usati vengono segnate «Comprato online» da sole.\n• I movimenti che nelle versioni precedenti usavano «Tramite» (PayPal e simili) ora sono acquisti online con quel nome.\n• In Movimenti il filtro «Negozio online» li trova.</string>
     <string name="guide_send_receive_title">Soldi inviati o ricevuti da qualcuno</string>
-    <string name="guide_send_receive_body">Per i soldi che dai a una persona o che ricevi da lei: un aiuto alla famiglia, un regalo, soldi che ti manda un amico.\n1. Inserisci il movimento con una categoria che chiede la persona: «Inviati ad altri», «Ricevuti da altri», Regali tra le entrate, o Regali › Compleanni tra le spese.\n2. Sotto la categoria compare «Inviato a» (o «Ricevuto da»): scegli la persona, o creala con «Nuova persona». Puoi lasciarlo vuoto.\n• Anche le tue categorie possono chiederla: Impostazioni → Dati → Categorie, aprine una e accendi «Chiedi la persona».\n• In Grafici c\'è la scheda «Persone»: quanto hai inviato e ricevuto da ogni persona nel periodo. Tocca una persona per i movimenti.\n• In Movimenti il filtro «Persone» li trova.</string>
+    <string name="guide_send_receive_body">Per i soldi che dai a una persona o che ricevi da lei: un aiuto alla famiglia, un regalo, soldi che ti manda un amico.\n1. Inserisci il movimento con una categoria che chiede la persona: «Inviati ad altri», «Ricevuti da altri», Regali tra le entrate, o Regali › Compleanni tra le spese.\n2. Sotto la categoria compare «Inviato a» (o «Ricevuto da»): scegli la persona, o creala con «Nuova persona». Puoi lasciarlo vuoto.\n• Anche le tue categorie possono chiederla: Impostazioni → Dati → Categorie, aprine una e accendi «Chiedi la persona».\n• In Grafici c\'è il riquadro «Persone»: quanto hai inviato e ricevuto da ogni persona nel periodo. Tocca una persona per i movimenti.\n• In Movimenti il filtro «Persone» li trova.</string>
     <string name="guide_crypto_title">Cripto: le tue monete</string>
     <string name="guide_crypto_body">Per vedere le tue monete nel saldo totale, senza collegare nessun portafoglio:\n1. Impostazioni → Dati → Conti → +, e scegli il tipo «Cripto».\n2. «Aggiungi moneta»: sceglila (Bitcoin, Ethereum…) e scrivi quante ne hai.\n3. «Aggiorna prezzi» scarica i prezzi, solo tramite Tor: Orbot deve essere connesso. Puoi anche scrivere tu un prezzo: allora internet non serve.\n• I prezzi si aggiornano anche con «Aggiorna i tassi da internet» e con il suo aggiornamento automatico.\n• Comprare o vendere monete: registra un Trasferimento tra il conto in banca e il conto cripto, poi cambia le quantità delle monete. Un conto cripto non prende spese né entrate, così comprare monete non conta come spesa.\n• Ogni download chiede le 500 monete più grandi, così non dice quali possiedi.</string>
 </resources>

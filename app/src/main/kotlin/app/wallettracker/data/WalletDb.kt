@@ -422,6 +422,8 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
                 put("subcategory_id", toSubcategoryId)
             }, "subcategory_id = ?", args)
         }
+        db.execSQL("UPDATE inbox SET subcategory_id = NULL WHERE subcategory_id = ?", arrayOf<Any>(id))
+        db.execSQL("UPDATE import_rules SET subcategory_id = NULL WHERE subcategory_id = ?", arrayOf<Any>(id))
         db.delete("budgets", "subcategory_id = ?", args)
         db.delete("subcategories", "id = ?", args)
     }
@@ -681,7 +683,8 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
     }
 
     fun isEmpty(): Boolean =
-        readableDatabase.rawQuery("SELECT COUNT(*) FROM accounts", null).use { c -> c.moveToFirst() && c.getLong(0) == 0L }
+        // Categories too: someone who deleted every account doesn't want the defaults added a second time.
+        readableDatabase.rawQuery("SELECT (SELECT COUNT(*) FROM accounts) + (SELECT COUNT(*) FROM categories)", null).use { c -> c.moveToFirst() && c.getLong(0) == 0L }
 
     // ---------- writing (each call is atomic) ----------
 
@@ -728,8 +731,22 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
         db.delete("transactions", "id=?", arrayOf(id.toString()))
     }
 
-    fun deleteAccount(id: Long) = writableDatabase.delete("accounts", "id=?", arrayOf(id.toString()))
-    fun deleteCategory(id: Long) = writableDatabase.delete("categories", "id=?", arrayOf(id.toString()))
+    /** Deletes an account that no entry uses, and what still pointed to it: its bank lines waiting in "Da gestire", a goal's link. */
+    fun deleteAccount(id: Long) = inTransaction { db ->
+        val args = arrayOf<Any>(id)
+        db.execSQL("DELETE FROM inbox WHERE account_id = ?", args)
+        db.execSQL("UPDATE inbox SET counter_account_id = NULL WHERE counter_account_id = ?", args)
+        db.execSQL("UPDATE goals SET account_id = NULL WHERE account_id = ?", args)
+        db.delete("accounts", "id=?", arrayOf(id.toString()))
+    }
+
+    /** Deletes a category that no entry uses; bank lines waiting for a decision and learned rules forget it. */
+    fun deleteCategory(id: Long) = inTransaction { db ->
+        val args = arrayOf<Any>(id)
+        db.execSQL("UPDATE inbox SET category_id = NULL, subcategory_id = NULL WHERE category_id = ?", args)
+        db.execSQL("DELETE FROM import_rules WHERE category_id = ?", args)
+        db.delete("categories", "id=?", arrayOf(id.toString()))
+    }
     fun deleteRecurring(id: Long) = writableDatabase.delete("recurring", "id=?", arrayOf(id.toString()))
 
     fun setMeta(key: String, value: String) = writableDatabase.insertWithOnConflict(
@@ -743,6 +760,11 @@ class WalletDb(context: Context, name: String? = "wallet.db") : SQLiteOpenHelper
     fun setBudgets(list: List<Budget>) = inTransaction { db ->
         db.delete("budgets", null, null)
         list.filter { it.amount > 0 }.forEach { b -> db.insertOrThrow("budgets", null, budgetValues(b)) }
+    }
+
+    /** Sets the amount of a purchase's fees (moved to an account in another currency). */
+    fun setAmounts(amounts: Map<Long, Long>) = inTransaction { db ->
+        amounts.forEach { (id, v) -> db.execSQL("UPDATE transactions SET amount = ? WHERE id = ?", arrayOf<Any>(v, id)) }
     }
 
     /** Creates the entries that recurring items owe up to today and moves their next dates. */

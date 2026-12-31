@@ -40,7 +40,21 @@ object CsvReader {
 
 /** OFX / QFX (the old SGML kind and the XML kind): bank and card statements. */
 object OfxReader {
-    fun read(text: String): Statement {
+    private val statementStart = Regex("<(CC)?STMTRS>", RegexOption.IGNORE_CASE)
+
+    /** A file with more than one account: only the first one with movements (they can't be put on one account of the app). */
+    private fun firstAccount(all: String): Pair<String, Int> {
+        val starts = statementStart.findAll(all).map { it.range.first }.toList()
+        if (starts.size < 2) return all to 1
+        val parts = starts.mapIndexed { i, s -> all.substring(s, starts.getOrElse(i + 1) { all.length }) }.map { tag(it, "ACCTID") to it }
+        val accounts = parts.map { it.first }.distinct().size
+        if (accounts < 2) return all to 1
+        val chosen = (parts.firstOrNull { it.second.contains("<STMTTRN>", true) } ?: parts[0]).first
+        return parts.filter { it.first == chosen }.joinToString("\n") { it.second } to accounts
+    }
+
+    fun read(all: String): Statement {
+        val (text, accounts) = firstAccount(all)
         val account = tag(text, "ACCTID").orEmpty()
         val currency = tag(text, "CURDEF")?.uppercase()
         val blocks = Regex("(?is)<STMTTRN>(.*?)(?=</STMTTRN>|<STMTTRN>|</BANKTRANLIST>)").findAll(text).map { it.groupValues[1] }.toList()
@@ -59,7 +73,7 @@ object OfxReader {
         }
         val ledger = Regex("(?is)<LEDGERBAL>(.*?)(?=</LEDGERBAL>|<AVAILBAL>|</STMTRS>|</CCSTMTRS>|$)").find(text)?.groupValues?.get(1)
         val closing = ledger?.let { tag(it, "BALAMT") }?.let { Values.number(it) }?.let { Values.cents(it) }
-        return Statement("ofx:" + Values.key(account), "OFX", lines, closingBalance = closing, currency = currency)
+        return Statement("ofx:" + Values.key(account), "OFX", lines, closingBalance = closing, currency = currency, accountsInFile = accounts)
     }
 
     private fun tag(s: String, name: String): String? =
@@ -87,7 +101,7 @@ object QifReader {
             if (!inTransactions) return@forEach
             val v = line.drop(1).trim()
             when (line[0]) {
-                'D' -> d = v.replace('\'', '/')
+                'D' -> d = v.replace('\'', '/').replace(spaceInDate, "$1") // Quicken pads with spaces: "11/ 5'26"
                 'T', 'U' -> if (t.isEmpty()) t = v
                 'P' -> p = v
                 'M' -> m = v
@@ -104,6 +118,8 @@ object QifReader {
         }
         return Statement("qif:" + Values.key(type), "QIF", lines)
     }
+
+    private val spaceInDate = Regex("\\s*([/.\\-])\\s*")
 }
 
 /** MT940 (SWIFT bank statement): :61: is a movement, :86: its description, :60F:/:62F: the balances. */
@@ -121,6 +137,7 @@ object Mt940Reader {
             else if (fields.isNotEmpty() && l.isNotBlank() && l != "-") fields.last().second.append('\n').append(l)
         }
         var account = ""
+
         var opening: Long? = null
         var closing: Long? = null
         var currency: String? = null
@@ -130,7 +147,8 @@ object Mt940Reader {
             val c = Values.cents(Values.number(m.groupValues[4], decimalComma = true) ?: return null)
             if (m.groupValues[1] == "D") -c else c
         }
-        fields.forEach { (tag, sb) ->
+        val accounts = fields.filter { it.first == "25" }.map { it.second.toString().trim() }.distinct().size
+        firstAccount(fields).forEach { (tag, sb) ->
             val v = sb.toString()
             when (tag) {
                 "25" -> account = v.trim()
@@ -157,6 +175,16 @@ object Mt940Reader {
                 }
             }
         }
-        return Statement("mt940:" + Values.key(account), "MT940", lines, opening, closing, currency)
+        return Statement("mt940:" + Values.key(account), "MT940", lines, opening, closing, currency, accountsInFile = maxOf(1, accounts))
+    }
+
+    /** A file with more than one account: only the first one with movements (they can't be put on one account of the app). */
+    private fun firstAccount(fields: List<Pair<String, StringBuilder>>): List<Pair<String, StringBuilder>> {
+        var account = ""
+        val owned = fields.map { f -> if (f.first == "25") account = f.second.toString().trim(); account to f }
+        val accounts = owned.map { it.first }.filter { it.isNotEmpty() }.distinct()
+        if (accounts.size < 2) return fields
+        val chosen = owned.firstOrNull { it.second.first == "61" }?.first ?: accounts[0]
+        return owned.filter { it.first == chosen }.map { it.second }
     }
 }

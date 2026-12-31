@@ -253,7 +253,8 @@ fun ChartsScreen(
                                 Modifier
                                     .fillMaxWidth()
                                     .clip(WShape.field)
-                                    .clickable { if (hasSubs) openCategory = if (openCategory == id) null else id else openList() }
+                                    // Expenses with no category have no filter of their own: nothing to open.
+                                    .clickable(enabled = id != UNCATEGORIZED_ID) { if (hasSubs) openCategory = if (openCategory == id) null else id else openList() }
                                     .padding(horizontal = 4.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -337,7 +338,8 @@ fun ChartsScreen(
                         BarChart(buckets.map { it.value }, labels, Modifier.fillMaxWidth().height(180.dp).tourTarget("charts_bars"), highlight)
                     }
                     if (buckets.isNotEmpty()) {
-                        val avg = buckets.sumOf { it.value } / buckets.size
+                        // The current week, month or year: the days so far, as in the monthly summary (not the ones still to come).
+                        val avg = buckets.sumOf { it.value } / buckets.count { !it.start.isAfter(today) }.coerceAtLeast(1)
                         Spacer(Modifier.height(12.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(

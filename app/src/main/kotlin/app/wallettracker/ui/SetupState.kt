@@ -69,14 +69,23 @@ class SetupState {
     var backupUri by mutableStateOf<String?>(null)
     var backupFrequency by mutableStateOf(BackupFrequency.WEEKLY)
 
+    /** The names the app gave (account id → name), to tell them from the ones typed. */
+    private val autoNames = HashMap<Long, String>()
+
     /** Fills the drafts from the starting data, with account names in the current language. */
     fun init(data: AppData, ctx: Context) {
-        if (initialized || !data.loaded) return
-        mainCurrency = data.mainCurrency
+        if (!data.loaded) return
         val names = listOf(R.string.default_account_bank, R.string.default_account_card, R.string.default_account_cash)
+        if (initialized) {
+            // The language was changed in the setup: the names not changed by hand follow it.
+            accounts.forEach { a -> if (a.name == autoNames[a.id]) data.accounts.indexOfFirst { it.id == a.id }.let { names.getOrNull(it) }?.let { a.name = ctx.getString(it); autoNames[a.id] = a.name } }
+            return
+        }
+        mainCurrency = data.mainCurrency
         accounts.clear()
         data.accounts.forEachIndexed { i, a ->
             accounts += DraftAccount(a.id, names.getOrNull(i)?.let { ctx.getString(it) } ?: a.name, a.currency, a.type, a.color)
+            autoNames[a.id] = accounts.last().name
         }
         initialized = true
     }
@@ -108,7 +117,8 @@ class SetupState {
     fun ratesValid(): Boolean = hasOtherCurrencies != true || otherCurrencies.all { rate(it) != null }
 
     fun draftAccounts(): List<Account> = accounts.map { d ->
-        Account(id = d.id, name = d.name.trim(), currency = d.currency, startBalance = Money.parseSigned(d.balance) ?: 0L, color = d.color, type = d.type)
+        // A currency given to an account and then removed again ("no other currencies"): the main one.
+        Account(id = d.id, name = d.name.trim(), currency = d.currency.takeIf { it in currencies } ?: mainCurrency, startBalance = Money.parseSigned(d.balance) ?: 0L, color = d.color, type = d.type)
     }
 
     fun activeCategories(data: AppData): List<Category> =

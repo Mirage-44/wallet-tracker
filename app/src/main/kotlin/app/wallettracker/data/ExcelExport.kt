@@ -65,7 +65,8 @@ object ExcelExport {
             }
             // No rate for that currency yet: the main-currency cell stays blank (not a 1:1 value).
             val signedMain = when (t.kind) {
-                TxKind.TRANSFER -> 0L
+                // A transfer moves money, but its fee is spent (as in the months' totals).
+                TxKind.TRANSFER -> data.fx.toMainOrNull(-t.fee, cur)
                 else -> data.fx.toMainOrNull(signed, cur)
             }
             val to = if (t.kind == TxKind.TRANSFER) {
@@ -85,7 +86,7 @@ object ExcelExport {
                 Text(t.country),
                 Text(t.tripId?.let { data.tripById[it]?.name } ?: ""),
                 Text(if (t.isSplit) t.splits.joinToString(" + ") { accName(it.accountId) } else accName(t.accountId)),
-                Text(t.viaId?.let { data.platformById[it]?.name } ?: ""),
+                Text(if (t.online) t.shop else ""),
                 Text(to),
                 money(signed),
                 Text(cur),

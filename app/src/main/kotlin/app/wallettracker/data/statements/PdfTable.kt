@@ -21,7 +21,50 @@ internal object PdfTable {
 
     fun table(lines: List<PdfLine>, today: LocalDate = LocalDate.now()): StatementTable {
         if (lines.sumOf { l -> l.words.sumOf { it.text.length } } < 20) throw PdfProblem(PdfProblem.Reason.NO_TEXT)
-        return Reader(lines, today).table() ?: throw PdfProblem(PdfProblem.Reason.NO_LINES)
+        val tidied = lines.map(::tidy)
+        val plain = Reader(tidied, today).table()
+        // "1 234,56€": is the 1 the thousands or a number of its own? The sum of the lines tells, when balances are printed.
+        // (If it's right both ways, the same thousands are missing in a movement and in a balance: they're thousands.)
+        val joined = tidied.map(::spacedThousands)
+        val other = if (joined == tidied) null else Reader(joined, today).table()?.takeIf { it.second == true && (plain?.second != true || movements(it.first) != movements(plain.first)) }
+        return (other ?: plain)?.first ?: throw PdfProblem(PdfProblem.Reason.NO_LINES)
+    }
+
+    private fun movements(t: StatementTable) = TableImport.apply(t, t.guess).lines.map { it.amount }
+
+    /**
+     * "1 234,56€" as one number, and "1 234,56" in a font whose letters are all the same width (a space as wide as a digit),
+     * where it may also be two: see [table]. (The ordinary ones are joined in any case, by the reader.)
+     */
+    private fun spacedThousands(l: PdfLine): PdfLine {
+        val out = ArrayList<PdfWord>()
+        l.words.forEach { x ->
+            val p = out.lastOrNull()
+            val gap = if (p == null) 0.0 else x.x0 - p.x1
+            fun digit(w: PdfWord) = abs(gap - (w.x1 - w.x0) / w.text.length) < 0.06 * x.size
+            if (p != null && upToThreeDigits.matches(p.text) && (threeDigits.matches(x.text) || threeDigitsCurrency.matches(x.text)) && (gap < 0.35 * x.size || digit(p) && digit(x)) &&
+                out.getOrNull(out.size - 2)?.let { p.x0 - it.x1 > 0.7 * p.size } != false
+            ) out[out.size - 1] = PdfWord(p.text + x.text, p.x0, x.x1, p.y, p.size)
+            else out += x
+        }
+        return if (out.size == l.words.size) l else l.copy(words = out)
+    }
+
+    /**
+     * A sign stuck to the currency ("-R$ 20,00") becomes a word of its own, as in "- R$ 20,00"; and the hyphens some
+     * programs write instead of a minus become one, when they stand by a number or a currency.
+     */
+    private fun tidy(l: PdfLine): PdfLine {
+        if (l.words.none { signedCurrency.matches(it.text) || hyphens.containsMatchIn(it.text) }) return l
+        val words = l.words.map { w -> w.copy(text = w.text.replace(hyphens, "-")) }
+        return l.copy(words = words.flatMapIndexed { i, w ->
+            val m = signedCurrency.matchEntire(w.text)
+            if (m == null || words.getOrNull(i + 1)?.let { money.matches(it.text) || upToThreeDigits.matches(it.text) } != true) listOf(w)
+            else {
+                val cut = w.x0 + (w.x1 - w.x0) / w.text.length
+                listOf(w.copy(text = m.groupValues[1], x1 = cut), w.copy(text = m.groupValues[2], x0 = cut))
+            }
+        })
     }
 
     // ---------------------------------------------------------------- what a word can be
@@ -30,6 +73,8 @@ internal object PdfTable {
     private const val CURRENCY = "(?:R\\$|US\\$|[€$£¥]|EUR|EURO|USD|GBP|BRL|CHF|SEK|NOK|DKK|PLN|CZK|RON|CAD|AUD|JPY)"
     private val money = Regex("^($SIGN)?($CURRENCY)?($SIGN)?(\\()?(\\d{1,3}(?:[.,'’]\\d{3})+|\\d+)([.,])(\\d{2})\\)?($CURRENCY)?($SIGN|D|C|DR|CR|DB)?$", RegexOption.IGNORE_CASE)
     private val currencyWord = Regex("^$CURRENCY$", RegexOption.IGNORE_CASE)
+    private val signedCurrency = Regex("^($SIGN)($CURRENCY)$", RegexOption.IGNORE_CASE)
+    private val hyphens = Regex("^[\\u00AD\\u2010\\u2011](?=\\d|$CURRENCY)|(?<=\\d)[\\u00AD\\u2010\\u2011]$", RegexOption.IGNORE_CASE)
     private val signWord = Regex("^$SIGN$")
     private val markWord = Regex("^(D|C|DR|CR|DB|S|H|$SIGN)$")
 
@@ -51,8 +96,12 @@ internal object PdfTable {
     private val monthDay = Regex("^([\\p{L}]{3,12})\\.? (\\d{1,2})(?:st|nd|rd|th)?$", RegexOption.IGNORE_CASE)
     private val upToThreeDigits = Regex("^$SIGN?\\d{1,3}$")
     private val threeDigits = Regex("^\\d{3}([.,]\\d{2})?$SIGN?$")
-    private val dayAndMonth = Regex("^(\\d{1,2})[/.\\-](\\d{1,2})([/.\\-]\\d{2,4})?$")
-    private val dateInText = Regex("\\b\\d{1,2}[/.\\-]\\d{1,2}([/.\\-]\\d{2,4})?\\b")
+    private val threeDigitsCurrency = Regex("^\\d{3}[.,]\\d{2}$CURRENCY$SIGN?$", RegexOption.IGNORE_CASE)
+
+    private val dayAndMonth = Regex("^(\\d{1,2})([/.\\-])(\\d{1,2})([/.\\-]\\d{2,4})?$")
+    /** "03.11": as good a day as an amount. */
+    private val dottedDay = Regex("^(0?[1-9]|[12]\\d|3[01])\\.(0[1-9]|1[0-2])$")
+    internal val dateInText = Regex("\\b\\d{1,2}[/.\\-]\\d{1,2}([/.\\-]\\d{2,4})?\\b")
     private val overdrawn = Regex("\\ba (vostro|vs\\.?|suo) debito\\b")
     private val datedTotal = Regex("^totale? (de |di )?(entradas|saidas|entrate|uscite|movimenti|accrediti|addebiti)$")
     private val clock = Regex("^\\d{1,2}[:.]\\d{2}([:.]\\d{2})?$")
@@ -82,16 +131,18 @@ internal object PdfTable {
 
     // ---------------------------------------------------------------- balances and totals
 
-    private val opening = Regex(
+    internal val opening = Regex(
         "\\b(saldo|solde|balance)( contabile| liquido| contable)? (iniziale|precedente|di apertura|inicial|anterior|de abertura|de apertura|initial|precedent)\\b|" +
             "\\b(opening|previous|beginning|starting) balance\\b|\\bbalance brought forward\\b|\\bancien solde\\b|\\banfangssaldo\\b|\\balter (konto|saldo)stand\\b|\\balter saldo\\b|\\b(begin|vorig )saldo\\b",
     )
-    private val closing = Regex(
+    internal val closing = Regex(
         "\\b(saldo|solde|balance)( contabile| liquido| contable)? (finale|final|di chiusura|attuale|atual|actual|actuel|de cierre|de fechamento)\\b|" +
             "\\b(closing|ending|new|current) balance\\b|\\bbalance carried forward\\b|\\bnouveau solde\\b|\\bendsaldo\\b|\\bneuer (konto|saldo)stand\\b|\\bneuer saldo\\b|\\b(eind|nieuw )saldo\\b",
     )
+    /** New Balance, the shoes, and not the new balance: another word follows that isn't about a day or an amount. */
+    private val shop = Regex("^new balance (?!(on|as|at|of|is|in|for|from|after|before|due|carried|brought|forward|eur|euro|usd|gbp|chf|brl)\\b)\\p{L}{3,}")
     private val datedBalance = Regex("^(saldo|solde|balance|kontostand)( contabile| liquido| contable)?( al| em| in data| a| au| on| as of| am| vom| op)? *:?$")
-    private val anyBalance = Regex("^(saldo|solde|balance|kontostand)( contabile| disponibile| disponivel| disponible| liquido| contable| parziale| progressivo| available)?( do dia| del giorno| del dia| del periodo| em conta)?( al| em| in data| a| au| on| as of| am)?[ :]*$")
+    internal val anyBalance = Regex("^(saldo|solde|balance|kontostand)( contabile| disponibile| disponivel| disponible| liquido| contable| parziale| progressivo| available)?( do dia| del giorno| del dia| del periodo| em conta)?( al| em| in data| a| au| on| as of| am)?[ :]*$")
     private val total = Regex("^(sub ?)?(totale?s?|totais|totaux|summe|riporto|a riportare|transporte|report|resumo|riepilogo|summary)\\b")
     private val moneyIn = Regex("^(totale? (de |di |delle )?)?(entradas|entrate|accrediti|depositos|deposits( and( other)? credits)?|money in|credits|recebidos|creditos)$")
     private val moneyOut = Regex("^(totale? (de |di |delle )?)?(saidas|uscite|addebiti|saques|withdrawals( and( other)? debits)?|money out|debits|purchases|debitos|pagamentos)$")
@@ -117,7 +168,10 @@ internal object PdfTable {
         private val comma: Boolean // "12,50" (true) or "12.50"
         private var openingBalance: Money? = null
         private var closingBalance: Money? = null
+        /** The day printed with it ("Saldo finale al 30/11/2026"). */
+        private var closingDay: Long? = null
         private val monthFirst: Boolean
+
         /** Where the amounts are: at the end of the line, right after the dates, or between two pieces of text. */
         private var place = Place.END
         private val amountsFirst: Boolean get() = place == Place.START
@@ -125,10 +179,14 @@ internal object PdfTable {
         private var edges: List<Double> = emptyList()
 
         init {
-            val seps = lines.flatMap { l -> l.words.mapNotNull { money.matchEntire(it.text)?.groupValues?.get(6) } }
+            val amounts = lines.flatMap { l -> l.words.mapNotNull { money.matchEntire(it.text) } }
+            // Days written with a dot ("03.11") say nothing, if there's anything else to go by.
+            val seps = (amounts.filter { !dottedDay.matches(it.value) }.ifEmpty { amounts }).map { it.groupValues[6] }
             comma = seps.count { it == "," } >= seps.count { it == "." }
-            val numeric = lines.flatMap { l -> l.words.mapNotNull { w -> dayAndMonth.matchEntire(w.text)?.let { it.groupValues[1].toInt() to it.groupValues[2].toInt() } } }
-            monthFirst = numeric.any { it.second > 12 && it.first <= 12 } && numeric.none { it.first > 12 && it.second <= 12 }
+            val numeric = lines.flatMap { l -> l.words.mapNotNull { w -> dayAndMonth.matchEntire(w.text)?.groupValues } }
+            // "4.50" isn't the 50th of April. Where amounts are in dollars, or the file doesn't say, the month may still come first.
+            val dotted = currency().let { it == null || it == "USD" }
+            monthFirst = numeric.any { (dotted || it[2] != ".") && it[3].toInt() > 12 && it[1].toInt() <= 12 } && numeric.none { it[1].toInt() > 12 && it[3].toInt() <= 12 }
         }
 
         private fun amountAt(words: List<PdfWord>, i: Int): Money? {
@@ -280,6 +338,7 @@ internal object PdfTable {
 
         /** "1 234,56": thousands written with a space are one number. */
         private fun joined(w: List<PdfWord>): List<PdfWord> {
+
             val out = ArrayList<PdfWord>()
             w.forEach { x ->
                 val p = out.lastOrNull()
@@ -303,7 +362,7 @@ internal object PdfTable {
                     if (amountAt(w, i) == null) while (j + 1 < w.size && w[j + 1].x0 - w[j].x1 < 0.8 * l.size && amountAt(w, j + 1) == null) j++
                     val label = Values.plain(w.subList(i, j + 1).joinToString(" ") { it.text })
                     val isOpen = opening.containsMatchIn(label)
-                    val isClose = closing.containsMatchIn(label)
+                    val isClose = closing.containsMatchIn(label) && !shop.containsMatchIn(label)
                     val date = if (!isOpen && !isClose && label.startsWith("saldo") || label.startsWith("balance") || label.startsWith("kontostand") || label.startsWith("solde")) {
                         (i + 1..j).firstNotNullOfOrNull { k -> dateAt(w.subList(0, j + 1), k)?.takeIf { !it.short && datedBalance.matches(Values.plain(w.subList(i, k).joinToString(" ") { it.text })) } }
                     } else null
@@ -316,7 +375,11 @@ internal object PdfTable {
                         (same ?: below)?.let { x ->
                             // "Saldo finale a vostro debito": the account is overdrawn.
                             val m = if (x.sign == 0 && overdrawn.containsMatchIn(label)) Money(x.digits, -1, x.x0, x.x1) else x
-                            if (isOpen) { if (openingBalance == null) openingBalance = m } else if (isClose) closingBalance = m
+                            if (isOpen) { if (openingBalance == null) openingBalance = m }
+                            else if (isClose) {
+                                closingBalance = m
+                                closingDay = (i..j).firstNotNullOfOrNull { k -> dateAt(w.subList(0, j + 1), k)?.takeIf { !it.short } }?.let { StatementDates.parse(it.raw, format(it.raw)) }
+                            }
                             else StatementDates.parse(date!!.raw, format(date.raw))?.let { dated += it to m }
                         }
                     }
@@ -340,7 +403,8 @@ internal object PdfTable {
 
         // ------------------------------------------------------------ the movements
 
-        fun table(): StatementTable? {
+        /** The table, and whether its movements add up to the printed balances (null = nothing to compare with); null = no movements. */
+        fun table(): Pair<StatementTable, Boolean?>? {
             place = findPlace()
             val dated = balances()
             // Do the lines start with full dates or with dates without the year?
@@ -366,9 +430,9 @@ internal object PdfTable {
             val built = build(complete, parts, dated)
             // Lines that took the day from the line above: kept unless the printed balances say otherwise.
             if (built.second == false && complete.any { it.inherited } && complete.any { !it.inherited }) {
-                build(complete.filter { !it.inherited }, parts, dated).takeIf { it.second == true }?.let { return it.first }
+                build(complete.filter { !it.inherited }, parts, dated).takeIf { it.second == true }?.let { return it }
             }
-            return built.first
+            return built
         }
 
         private fun common(xs: List<Double>): Double = xs.maxByOrNull { x -> xs.count { abs(it - x) < 4 } } ?: 0.0
@@ -376,6 +440,7 @@ internal object PdfTable {
         /** Not a movement: a balance, a total, a heading. */
         private fun label(p: Parts, hasDate: Boolean): Boolean {
             val t = p.plain
+            if (shop.containsMatchIn(t)) return false
             if (opening.find(t)?.range?.first == 0 || closing.find(t)?.range?.first == 0) return true
             val undated = t.replace(dateInText, "").replace(Regex(" +"), " ").trim()
             if (anyBalance.matches(undated)) return true
@@ -481,13 +546,15 @@ internal object PdfTable {
             }
             val roles = roles(names.money, cells)
             val signs = signs(rows, cells, roles)
-            val dates = years(rows.map { it.date })
-            val values = if (hasValue) years(rows.map { it.value ?: it.date }) else emptyList()
+            // The first movement's line: what is above it speaks of the whole statement.
+            val top = parts.indexOfFirst { it.line.page == rows.first().page && it.line.y >= rows.first().top - 0.1 }.coerceAtLeast(0)
+            val dates = years(rows.map { it.date }, top)
+            val values = if (hasValue) years(rows.map { it.value ?: it.date }, top) else emptyList()
 
             // The balances: printed with their names, or as "balance on <day>".
             val days = dates.map { StatementDates.parse(it, StatementDates.detect(dates, monthFirst) ?: "dmy") }.filterNotNull()
             if (days.isNotEmpty()) {
-                if (closingBalance == null) closingBalance = dated.filter { it.first >= days.max() }.maxByOrNull { it.first }?.second
+                if (closingBalance == null) dated.filter { it.first >= days.max() }.maxByOrNull { it.first }?.let { closingBalance = it.second; closingDay = it.first }
                 if (openingBalance == null) openingBalance = dated.filter { it.first <= days.min() && it.second !== closingBalance }.minByOrNull { it.first }?.second
             }
             fun signed(m: Money) = m.value * (if (m.sign < 0) -1 else 1)
@@ -709,7 +776,7 @@ internal object PdfTable {
         // ------------------------------------------------------------ years and currency
 
         /** Dates without the year get it from the full dates written in the statement (its period). */
-        private fun years(dates: List<DateText>): List<String> {
+        private fun years(dates: List<DateText>, top: Int): List<String> {
             if (dates.none { it.short }) return dates.map { it.raw }
             val limit = today.toEpochDay() + 7
             val inText = lines.flatMap { l -> l.words.indices.mapNotNull { i -> dateAt(l.words, i)?.takeIf { !it.short }?.let { StatementDates.parse(it.raw, format(it.raw)) } } }.filter { it <= limit }
@@ -720,7 +787,31 @@ internal object PdfTable {
                     if (m != null && y != null) LocalDate.of(y, m, 1).plusMonths(1).minusDays(1).toEpochDay() else null
                 }
             }.map { minOf(it, limit) }
-            val end = LocalDate.ofEpochDay((inText + months).maxOrNull() ?: today.toEpochDay())
+            val last = LocalDate.ofEpochDay((inText + months).maxOrNull() ?: today.toEpochDay())
+            return withYears(dates, period(dates, last, inText + months, top) ?: last)
+        }
+
+        private val periodWord = Regex("\\b(estratto|periodo|movimenti|extrato|extracto|movimientos|releve|periode|mouvements|statement|period|kontoauszug|zeitraum|umsatze)\\b")
+
+        /**
+         * An old statement printed again has today's date on it too, and dates without a year would take today's. The period
+         * it says it's about ("Estratto conto dal … al …", above the movements: line [top]) counts instead, when all the days
+         * fall in it and no other date of the file is near the days as they'd be with the later year.
+         */
+        private fun period(dates: List<DateText>, last: LocalDate, printed: List<Long>, top: Int): LocalDate? {
+            val periods = lines.take(top).filter { periodWord.containsMatchIn(Values.plain(it.text)) }.flatMap { l ->
+                l.words.indices.mapNotNull { i -> dateAt(l.words, i)?.takeIf { !it.short }?.let { StatementDates.parse(it.raw, format(it.raw)) } }.distinct().zipWithNext().filter { (a, b) -> b - a in 1..100 }
+            }.distinct()
+            val (from, to) = periods.singleOrNull() ?: return null
+            if (withYears(dates, LocalDate.ofEpochDay(to)).any { s -> day(s)?.let { it in from..to } != true }) return null
+            val later = withYears(dates, last).mapNotNull(::day)
+            if (later.isEmpty() || printed.any { it in (later.min() - 15)..(later.max() + 15) }) return null
+            return LocalDate.ofEpochDay(to)
+        }
+        private fun day(s: String): Long? = StatementDates.parse(s, if (s.any { it.isLetter() }) "text" else if (monthFirst) "mdy" else "dmy")
+
+        /** The dates as printed, those without a year with the last one that puts them before [end]. */
+        private fun withYears(dates: List<DateText>, end: LocalDate): List<String> {
             return dates.map { d ->
                 if (!d.short) return@map d.raw
                 val word = d.raw.any { it.isLetter() }
@@ -740,6 +831,7 @@ internal object PdfTable {
          */
         private fun asOf(last: Long?): Long? {
             if (last == null) return null
+            closingDay?.takeIf { it in last..(today.toEpochDay() + 1) }?.let { return it }
             val limit = minOf(today.toEpochDay() + 1, last + 45)
             return lines.flatMap { l -> l.words.indices.mapNotNull { i -> dateAt(l.words, i)?.takeIf { !it.short }?.let { StatementDates.parse(it.raw, format(it.raw)) } } }
                 .filter { it in last..limit }.maxOrNull()

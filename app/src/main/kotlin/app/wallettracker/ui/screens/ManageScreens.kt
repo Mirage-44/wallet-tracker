@@ -196,10 +196,24 @@ private fun AccountTypeField(type: AccountType, types: List<AccountType>, onChan
     }
 }
 
+/** The coins being edited, kept when the phone is turned or Android closes the app in the background. */
+private val coinsSaver = androidx.compose.runtime.saveable.listSaver<List<app.wallettracker.data.Holding>, Any>(
+    save = { l -> listOf<Any>(0L) + l.flatMap { // 0: see textsSaver
+        listOf(it.accountId, it.symbol, it.amount, it.priceEur ?: "", it.pricedAt, it.priceSource ?: "", it.coinId ?: "") } },
+    restore = { l ->
+        l.drop(1).chunked(7).map { c ->
+            app.wallettracker.data.Holding(
+                accountId = c[0] as Long, symbol = c[1] as String, amount = c[2] as String, priceEur = (c[3] as String).ifEmpty { null },
+                pricedAt = c[4] as Long, priceSource = (c[5] as String).ifEmpty { null }, coinId = (c[6] as String).ifEmpty { null },
+            )
+        }
+    },
+)
+
 @Composable
 fun AccountEditScreen(vm: AppViewModel, accountId: Long, onClose: () -> Unit) {
     val data by vm.data.collectAsState()
-    val existing = remember { data.accountById[accountId] }
+    val existing = remember(data.loaded) { data.accountById[accountId] } // loaded: Android may have closed the app with this page open
     val balance = remember(data) { existing?.let { Calc.balances(data)[it.id] } }
 
     var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
@@ -215,7 +229,7 @@ fun AccountEditScreen(vm: AppViewModel, accountId: Long, onClose: () -> Unit) {
     var feeText by rememberSaveable { mutableStateOf(existing?.foreignFeePct?.takeIf { it > 0 }?.let { app.wallettracker.ui.percentText(it) } ?: "") }
     val feePct = feeText.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it in 0.0..20.0 }
     var correcting by remember { mutableStateOf(false) }
-    var coins by remember { mutableStateOf(data.holdingsOf[accountId].orEmpty()) }
+    var coins by rememberSaveable(stateSaver = coinsSaver) { mutableStateOf(data.holdingsOf[accountId].orEmpty()) }
     val isCrypto = type == AccountType.CRYPTO
 
     val start = Money.parseSigned(startText)
@@ -226,11 +240,14 @@ fun AccountEditScreen(vm: AppViewModel, accountId: Long, onClose: () -> Unit) {
     val rateOk = !needsRate || parseRate(rateText) != null
     val ok = name.isNotBlank() && isCrypto && rateOk || name.isNotBlank() && currencyOk && start != null && rateOk && (feeText.isBlank() || feePct != null)
 
+    var saved by remember { mutableStateOf(false) }
     fun save() {
         if (!ok) {
             showErrors = true
             return
         }
+        if (saved || (accountId != 0L && existing == null)) return // tapped twice, or the data isn't there yet
+        saved = true
         if (needsRate) parseRate(rateText)?.let { vm.setRate(rateCurrency, it) }
         if (isCrypto) {
             vm.saveCryptoAccount(
@@ -459,8 +476,8 @@ fun CategoriesScreen(vm: AppViewModel, onBack: () -> Unit, onEdit: (Long, Catego
 fun CategoryEditScreen(vm: AppViewModel, categoryId: Long, kind: CategoryKind, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val data by vm.data.collectAsState()
-    val existing = remember { data.categoryById[categoryId] }
-    val defaultName = remember { existing?.defaultName(ctx) }
+    val existing = remember(data.loaded) { data.categoryById[categoryId] }
+    val defaultName = remember(existing) { existing?.defaultName(ctx) }
 
     var name by rememberSaveable { mutableStateOf(existing?.displayName(ctx) ?: "") }
     val names = app.wallettracker.ui.rememberNamesState(name, existing?.names ?: emptyMap())
@@ -476,11 +493,14 @@ fun CategoryEditScreen(vm: AppViewModel, categoryId: Long, kind: CategoryKind, o
     var showErrors by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
+    var saved by remember { mutableStateOf(false) }
     fun save() {
         if (name.isBlank()) {
             showErrors = true
             return
         }
+        if (saved || (categoryId != 0L && existing == null)) return // tapped twice, or the data isn't there yet
+        saved = true
         // Keeping the built-in name (unchanged) keeps it translated when the language changes.
         val storedName = if (defaultName != null && name.trim() == defaultName) "" else name.trim()
         vm.saveCategory(
@@ -620,7 +640,7 @@ private fun SubcategoriesEditor(vm: AppViewModel, category: Category) {
                     if (uses == 0) {
                         Text(stringResource(R.string.delete_subcategory_unused))
                     } else {
-                        Text(stringResource(R.string.delete_subcategory_used, uses))
+                        Text(androidx.compose.ui.res.pluralStringResource(R.plurals.delete_subcategory_used_n, uses, uses))
                         Row(Modifier.fillMaxWidth().clip(WShape.small).clickable { moveElsewhere = false }, verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = !moveElsewhere, onClick = { moveElsewhere = false })
                             Text(stringResource(R.string.move_to_category_only, category.displayName(ctx)))

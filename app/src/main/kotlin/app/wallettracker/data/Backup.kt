@@ -168,11 +168,59 @@ object Backup {
         return root.toString(1)
     }
 
-    /** Parses and checks a backup. Throws IllegalArgumentException with a short reason if it's not valid. */
+    /** Why a file can't be restored. */
+    enum class Reason { NOT_OURS, NEWER, DAMAGED }
+    class Problem(val reason: Reason, detail: String) : IllegalArgumentException(detail)
+
+    /** Days between the years 1900 and 2200, and amounts below 10,000 billion: anything else is damage, not data. */
+    private const val FIRST_DAY = -25_567L
+    private const val LAST_DAY = 84_006L
+    private const val MOST = 1_000_000_000_000_000L
+    /** Longer texts can't be read back from Android's database. */
+    private const val LONGEST = 100_000
+
+    /**
+     * Parses and checks a backup. Throws [Problem] if it's not valid. A damaged file must be refused here: once
+     * restored, an impossible date would make the app crash at every start.
+     */
     fun import(text: String): AppData {
-        val root = try { JSONObject(text) } catch (e: Exception) { throw IllegalArgumentException("not a backup file") }
-        require(root.optString("format") == FORMAT) { "not a Wallet Tracker backup" }
-        require(root.optInt("version") in 1..VERSION) { "backup made by a newer app version" }
+        val root = try { JSONObject(text) } catch (e: Exception) { throw Problem(Reason.NOT_OURS, "not a backup file") }
+        if (root.optString("format") != FORMAT) throw Problem(Reason.NOT_OURS, "not a Wallet Tracker backup")
+        if (root.optInt("version") > VERSION) throw Problem(Reason.NEWER, "backup made by a newer app version")
+        return try {
+            require(root.optInt("version") >= 1) { "no version" }
+            read(root).also(::check)
+        } catch (e: Problem) {
+            throw e
+        } catch (e: Exception) {
+            throw Problem(Reason.DAMAGED, e.message ?: "damaged")
+        }
+    }
+
+    private fun check(d: AppData) {
+        fun day(v: Long) = require(v in FIRST_DAY..LAST_DAY) { "an impossible date" }
+        fun money(v: Long) = require(v in -MOST..MOST) { "an impossible amount" }
+        fun words(vararg s: String) = require(s.all { it.length <= LONGEST }) { "a text that is too long" }
+        d.accounts.forEach { money(it.startBalance); if (it.balanceDate != 0L) day(it.balanceDate); words(it.name) }
+        d.transactions.forEach { t ->
+            day(t.date); money(t.amount); money(t.fee); t.amountIn?.let(::money)
+            t.splits.forEach { money(it.amount) }; t.parts.forEach { money(it.amount) }
+            words(t.note, t.place, t.shop, t.city)
+        }
+        d.recurring.forEach { day(it.startDate); day(it.nextDate); money(it.amount); money(it.fee); words(it.note) }
+        d.debts.forEach { money(it.amount); it.dueDate?.let(::day); words(it.note) }
+        d.trips.forEach { day(it.startDate); day(it.endDate); money(it.budget); words(it.name, it.note) }
+        d.goals.forEach { money(it.target); money(it.saved); it.deadline?.let(::day); words(it.name) }
+        d.budgets.forEach { money(it.amount) }
+        d.inbox.forEach { money(it.amount); money(it.expected); words(it.description) }
+        d.people.forEach { words(it.name, it.phone, it.email, it.note) }
+        d.categories.forEach { words(it.name) }; d.subcategories.forEach { words(it.name) }
+    }
+
+    /** A coin amount or price that can be worked with ("1E999999999" would fill the memory). */
+    private fun number(s: String): String? = s.takeIf { it.length <= 60 }?.toBigDecimalOrNull()?.takeIf { it.scale() in -20..40 && it.precision() - it.scale() <= 20 }?.let { s }
+
+    private fun read(root: JSONObject): AppData {
 
         val accounts = root.getJSONArray("accounts").objects().map { o ->
             Account(
@@ -247,7 +295,8 @@ object Backup {
                 startDate = o.getLong("startDate"), nextDate = o.getLong("nextDate"), active = o.optBoolean("active", true),
                 subcategoryId = sub(o.longOrNull("subcategoryId")),
             )
-        } ?: emptyList()
+            // One whose account isn't in the file can never be added as an entry: left out.
+        }?.filter { r -> r.accountId in accountIds && (r.toAccountId == null || r.toAccountId in accountIds) && (r.categoryId == null || r.categoryId in categoryIds) } ?: emptyList()
         val budgets = root.optJSONArray("budgets")?.objects()?.map { o -> Budget(o.longOrNull("categoryId"), o.getLong("amount"), o.longOrNull("subcategoryId")) }
             ?.filter { it.subcategoryId == null || it.subcategoryId in subIds }
             ?.filter { it.categoryId == null || it.categoryId in categoryIds } ?: emptyList()
@@ -315,8 +364,8 @@ object Backup {
                 if (accounts.none { it.id == accountId && it.isCrypto }) return@mapNotNull null
                 Holding(
                     accountId = accountId, symbol = o.getString("symbol"),
-                    amount = o.getString("amount").takeIf { it.toBigDecimalOrNull() != null } ?: return@mapNotNull null,
-                    priceEur = o.optString("priceEur").takeIf { it.toBigDecimalOrNull() != null },
+                    amount = number(o.getString("amount")) ?: return@mapNotNull null,
+                    priceEur = number(o.optString("priceEur")),
                     pricedAt = o.optLong("pricedAt"), priceSource = if (o.has("priceSource")) o.getString("priceSource") else null,
                     coinId = o.optString("coinId").trim().takeIf { CryptoPrices.validId(it) },
                 )

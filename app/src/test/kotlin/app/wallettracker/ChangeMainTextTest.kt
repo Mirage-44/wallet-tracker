@@ -34,7 +34,7 @@ class ChangeMainTextTest {
     @Test
     fun aNewMainWithARateSaysTheRatesAreRecalculated() {
         assertEquals(
-            "Totals will be shown in the new currency and the exchange rates will be recalculated.",
+            "Totals will be shown in the new currency; the exchange rates and your budgets will be converted.",
             textFor("USD"),
         )
     }

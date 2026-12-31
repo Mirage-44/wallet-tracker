@@ -16,7 +16,10 @@ import java.text.Normalizer
 object CategoryIcons {
     class Group(@StringRes val title: Int, val keys: List<String>)
 
-    private class Item(val key: String, val vector: ImageVector, val words: List<String>, val order: Int)
+    /** [words] are only worked out when somebody looks for an icon: doing it for all of them took 70 ms at every start of the app. */
+    private class Item(val key: String, val vector: ImageVector, text: String, val order: Int) {
+        val words: List<String> by lazy(LazyThreadSafetyMode.PUBLICATION) { text.split(',').map { norm(it) }.filter { it.isNotEmpty() } }
+    }
 
     private val items = ArrayList<Item>()
     private val groupList = ArrayList<Group>()
@@ -24,7 +27,7 @@ object CategoryIcons {
     private fun group(@StringRes title: Int, vararg list: Triple<String, ImageVector, String>) {
         groupList += Group(title, list.map { it.first })
         for ((key, vector, words) in list) {
-            items += Item(key, vector, words.split(',').map { norm(it) }.filter { it.isNotEmpty() }, items.size)
+            items += Item(key, vector, words, items.size)
         }
     }
 
@@ -330,8 +333,10 @@ object CategoryIcons {
 
     /** Lower case, no accents, single spaces ("Caffè" → "caffe"). */
     private fun norm(s: String): String =
-        Normalizer.normalize(s.trim().lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
-            .replace(Regex("[^a-z0-9&]+"), " ").trim()
+        Normalizer.normalize(s.trim().lowercase(), Normalizer.Form.NFD).replace(accents, "").replace(others, " ").trim()
+
+    private val accents = Regex("\\p{Mn}+")
+    private val others = Regex("[^a-z0-9&]+")
 
     private fun score(item: Item, q: String, words: List<String>): Int {
         var best = 0

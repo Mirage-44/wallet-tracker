@@ -81,7 +81,10 @@ fun StatementCheckContent(vm: AppViewModel, data: AppData, s: AppViewModel.Impor
     // The bank's balance, when the file doesn't have it: typed by the user (optional).
     var bankText by rememberSaveable(s.plan.accountId) { mutableStateOf("") }
     val typed = if (s.plan.closingBalance == null) Money.parseSigned(bankText)?.takeIf { bankText.isNotBlank() } else null
-    val check = remember(data, s, typed) { vm.statementCheck(typed) } ?: return
+    // Worked out in the background (a long statement takes a moment); until then the last result stays.
+    val check = androidx.compose.runtime.produceState<app.wallettracker.domain.StatementCheck?>(null, data, s, typed) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { vm.statementCheck(typed) }
+    }.value ?: return
     var showAllMissing by remember { mutableStateOf(false) }
 
     LazyColumn(
@@ -107,7 +110,7 @@ fun StatementCheckContent(vm: AppViewModel, data: AppData, s: AppViewModel.Impor
                 if (check.older > 0 && account != null) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        pluralStringResource(R.plurals.check_older, check.older, check.older, Dates.short(check.firstDay)),
+                        app.wallettracker.ui.elide(pluralStringResource(R.plurals.check_older, check.older, check.older, Dates.short(check.firstDay))),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -135,14 +138,14 @@ fun StatementCheckContent(vm: AppViewModel, data: AppData, s: AppViewModel.Impor
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text(stringResource(R.string.check_found, check.found, check.lines), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(pluralStringResource(R.plurals.check_found_n, check.found, check.found, check.lines), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Spacer(Modifier.height(14.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 Spacer(Modifier.height(10.dp))
-                BalanceLine(stringResource(R.string.check_bank_at, Dates.short(check.to)), check.bank, currency)
-                BalanceLine(stringResource(R.string.check_app_at, Dates.short(check.to)), check.appAtEnd, currency)
+                BalanceLine(app.wallettracker.ui.elide(stringResource(R.string.check_bank_at, Dates.short(check.to))), check.bank, currency)
+                BalanceLine(app.wallettracker.ui.elide(stringResource(R.string.check_app_at, Dates.short(check.to))), check.appAtEnd, currency)
                 if (diff != null) BalanceLine(stringResource(R.string.check_difference), diff, currency, if (diff == 0L) extra.income else extra.expense, bold = true)
                 if (s.plan.closingBalance == null) {
                     Spacer(Modifier.height(8.dp))
@@ -150,7 +153,7 @@ fun StatementCheckContent(vm: AppViewModel, data: AppData, s: AppViewModel.Impor
                     Spacer(Modifier.height(6.dp))
                     MoneyField(
                         bankText, { v -> if (Money.isValidSignedInput(v)) bankText = v },
-                        label = { Text(stringResource(R.string.check_bank_type, Dates.short(check.to))) },
+                        label = { Text(app.wallettracker.ui.elide(stringResource(R.string.check_bank_type, Dates.short(check.to)))) },
                         suffix = { Text(Money.symbol(currency)) }, modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -166,7 +169,7 @@ fun StatementCheckContent(vm: AppViewModel, data: AppData, s: AppViewModel.Impor
                 }
                 if (check.missing.isNotEmpty() && check.afterAdding == 0L) {
                     Spacer(Modifier.height(10.dp))
-                    Text(stringResource(R.string.check_explained, check.missing.size), style = MaterialTheme.typography.bodyMedium, color = extra.income, fontWeight = FontWeight.Medium)
+                    Text(pluralStringResource(R.plurals.check_explained_n, check.missing.size, check.missing.size), style = MaterialTheme.typography.bodyMedium, color = extra.income, fontWeight = FontWeight.Medium)
                 }
                 if (check.counted.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
@@ -227,7 +230,7 @@ fun StatementCheckContent(vm: AppViewModel, data: AppData, s: AppViewModel.Impor
                         MoneyText(r.amount, currency, fontWeight = FontWeight.Bold, color = if (r.amount < 0) extra.expense else extra.income, sign = if (r.amount > 0) Sign.PLUS else Sign.NONE)
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(stringResource(R.string.check_rest_text, Dates.short(r.day), app.wallettracker.ui.formatMoney(r.app, currency, privacy)), style = MaterialTheme.typography.bodyMedium)
+                    Text(app.wallettracker.ui.elide(stringResource(R.string.check_rest_text, Dates.short(r.day), app.wallettracker.ui.formatMoney(r.app, currency, privacy))), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -258,7 +261,7 @@ fun StatementCheckContent(vm: AppViewModel, data: AppData, s: AppViewModel.Impor
                         androidx.compose.material3.TextButton(onClick = { showAllMissing = true }) { Text(stringResource(R.string.check_show_all, check.missing.size)) }
                     }
                     Spacer(Modifier.height(8.dp))
-                    Button(onClick = { vm.addMissingFromCheck() }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = WShape.button) {
+                    Button(onClick = { vm.addMissingFromCheck(check.missing) }, enabled = check.accountId == s.plan.accountId, modifier = Modifier.fillMaxWidth().height(52.dp), shape = WShape.button) {
                         Icon(Icons.Rounded.Add, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
                         Text(pluralStringResource(R.plurals.check_add_missing, check.missing.size, check.missing.size), fontWeight = FontWeight.SemiBold)
                     }

@@ -18,8 +18,10 @@ object XlsReader {
     private fun workbookStream(file: ByteArray): ByteArray {
         val b = ByteBuffer.wrap(file).order(ByteOrder.LITTLE_ENDIAN)
         require(file.size >= 512 && b.getLong(0) == 0xE11AB1A1E011CFD0uL.toLong()) { "not an .xls file" }
+        require(b.getShort(30).toInt() in 7..12 && b.getShort(32).toInt() in 4..12) { "damaged .xls file" }
         val sectorSize = 1 shl b.getShort(30).toInt()
         val miniSectorSize = 1 shl b.getShort(32).toInt()
+        val sectors = file.size / sectorSize + 1 // no chain or list of them can be longer than the file
         val dirStart = b.getInt(48)
         val miniCutoff = b.getInt(56)
         val miniFatStart = b.getInt(60)
@@ -31,12 +33,13 @@ object XlsReader {
         // FAT sector list: 109 in the header, the rest in the DIFAT chain.
         val fatSectors = ArrayList<Int>()
         for (i in 0 until 109) b.getInt(76 + i * 4).let { if (it >= 0) fatSectors += it }
-        repeat(difatCount) {
+        repeat(minOf(difatCount, sectors)) {
             if (difatStart < 0) return@repeat
             val off = sectorOffset(difatStart).toInt()
             for (i in 0 until sectorSize / 4 - 1) b.getInt(off + i * 4).let { if (it >= 0) fatSectors += it }
             difatStart = b.getInt(off + sectorSize - 4)
         }
+        require(fatSectors.size <= sectors) { "damaged .xls file" }
         val perSector = sectorSize / 4
         val fat = IntArray(fatSectors.size * perSector)
         fatSectors.forEachIndexed { i, s ->
@@ -48,7 +51,7 @@ object XlsReader {
             val out = java.io.ByteArrayOutputStream()
             var s = start
             var guard = 0
-            while (s >= 0 && s < fat.size && guard++ < 1_000_000) {
+            while (s >= 0 && s < fat.size && guard++ < sectors) {
                 val off = sectorOffset(s).toInt()
                 out.write(file, off, minOf(sectorSize, file.size - off))
                 s = fat[s]
@@ -67,7 +70,7 @@ object XlsReader {
             val name = String(CharArray((nameLen / 2 - 1).coerceAtLeast(0)) { dir.getChar(base + it * 2) })
             val type = dir.get(base + 66).toInt()
             val start = dir.getInt(base + 116)
-            val size = dir.getInt(base + 120).toLong() and 0xFFFFFFFFL
+            val size = (dir.getInt(base + 120).toLong() and 0xFFFFFFFFL).coerceAtMost(file.size.toLong())
             if (type == 5) { rootStart = start; rootSize = size }
             if (type == 2 && (name == "Workbook" || name == "Book")) {
                 if (size >= miniCutoff) return chain(start).copyOf(size.toInt())
@@ -77,7 +80,8 @@ object XlsReader {
                 val miniFat = IntArray(miniFatBytes.capacity() / 4) { miniFatBytes.getInt(it * 4) }
                 val out = java.io.ByteArrayOutputStream()
                 var s = start
-                while (s >= 0 && s < miniFat.size) {
+                var guard = 0
+                while (s >= 0 && s < miniFat.size && guard++ < miniFat.size) {
                     out.write(mini, s * miniSectorSize, minOf(miniSectorSize, mini.size - s * miniSectorSize))
                     s = miniFat[s]
                 }
@@ -97,7 +101,8 @@ object XlsReader {
         var sheetIndex = -1 // each BOF adds 1: 0 = workbook globals, 1 = first worksheet
         var pendingFormula: Pair<Int, Int>? = null
 
-        fun put(r: Int, c: Int, v: Any?) { cells.getOrPut(r) { java.util.TreeMap() }[c] = v }
+        // This kind of file has at most 256 columns.
+        fun put(r: Int, c: Int, v: Any?) { if (c < 256) cells.getOrPut(r) { java.util.TreeMap() }[c] = v }
 
         while (pos + 4 <= w.size) {
             val type = b.getShort(pos).toInt() and 0xFFFF
@@ -105,6 +110,7 @@ object XlsReader {
             val data = pos + 4
             when (type) {
                 0x0809 -> sheetIndex++ // BOF
+                0x002F -> error("protected by a password") // everything after it is scrambled
                 0x00FC -> { // SST, possibly continued
                     val parts = arrayListOf(data to len)
                     var next = data + len
@@ -174,11 +180,11 @@ object XlsReader {
         fun byte(): Int { ensure(); return w[p++].toInt() and 0xFF }
         fun short(): Int = byte() or (byte() shl 8)
         fun int(): Int = short() or (short() shl 16)
-        fun skip(n: Int) { var left = n; while (left > 0) { ensure(); val k = minOf(left, end - p); p += k; left -= k } }
+        fun skip(n: Int) { var left = n; while (left > 0) { ensure(); val k = minOf(left, end - p); require(k > 0) { "cut short" }; p += k; left -= k } }
 
         p += 4 // total count
         val unique = int()
-        val out = ArrayList<String>(unique)
+        val out = ArrayList<String>() // [unique] is only what the file says: a damaged one can say billions
         repeat(unique) {
             if (p >= end && part + 1 >= parts.size) return out
             val n = short()
@@ -195,6 +201,7 @@ object XlsReader {
                 val wide = flags and 0x01 != 0
                 val avail = if (wide) (end - p) / 2 else end - p
                 val k = minOf(left, avail)
+                require(k > 0) { "damaged text" }
                 sb.append(chars(w, p, k, wide))
                 p += if (wide) k * 2 else k
                 left -= k

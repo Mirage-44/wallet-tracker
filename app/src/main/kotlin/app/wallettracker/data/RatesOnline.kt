@@ -16,7 +16,7 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 
 /**
- * The app's only internet use (the user's choice): official public exchange-rate files.
+ * Official public exchange-rate files (the app's other internet use is in CryptoPrices: coin prices, only through Tor).
  *  - European Central Bank: ~30 currencies, every working day.
  *  - United Nations Treasury ("operational rates of exchange"): almost every currency in the
  *    world, set once or twice a month. Only downloaded when a currency the ECB lacks is needed.

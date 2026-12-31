@@ -45,6 +45,8 @@ import app.wallettracker.data.AppData
 import app.wallettracker.data.TxKind
 import app.wallettracker.data.Txn
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Handshake
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Luggage
@@ -143,6 +145,9 @@ fun TxDetailsContent(
             } else if (t.kind != TxKind.TRANSFER) {
                 add(Triple(Icons.Rounded.Category, ctx.getString(R.string.category), (category?.displayName(ctx) ?: ctx.getString(R.string.uncategorized)) + (sub?.let { " › ${it.label(ctx)}" } ?: "")))
             }
+            // Who it went to or came from, and the credit or debt it repays.
+            t.personId?.let { data.personById[it] }?.let { add(Triple(Icons.Rounded.Person, ctx.getString(if (t.kind == TxKind.INCOME) R.string.person_received_from else R.string.person_sent_to), it.name)) }
+            data.debts.firstOrNull { it.id == t.debtId }?.let { d -> data.personById[d.personId] }?.let { add(Triple(Icons.Rounded.Handshake, ctx.getString(R.string.debt_repay_title), it.name)) }
             // Where: the city (or online), then the store.
             placeLabel(t.city, t.country, t.online).takeIf { it.isNotBlank() }?.let { add(Triple(Icons.Rounded.Place, ctx.getString(R.string.place_where), it)) }
             if (t.place.isNotBlank()) add(Triple(Icons.Rounded.Storefront, ctx.getString(R.string.place_store), t.place.trim()))
@@ -169,7 +174,7 @@ fun TxDetailsContent(
                         },
                     )
                 )
-                else -> add(Triple(Icons.Rounded.AccountBalanceWallet, ctx.getString(if (t.kind == TxKind.INCOME) R.string.to_account else R.string.paid_with), data.accountById[t.accountId]?.name ?: "?"))
+                else -> add(Triple(Icons.Rounded.AccountBalanceWallet, ctx.getString(if (t.kind == TxKind.INCOME) R.string.income_to_title else R.string.paid_with), data.accountById[t.accountId]?.name ?: "?"))
             }
             t.viaId?.let { data.platformById[it] }?.let { add(Triple(Icons.Rounded.SyncAlt, ctx.getString(R.string.via), it.name)) }
             val inMain = data.fx.toMainOrNull(t.amount, currency)

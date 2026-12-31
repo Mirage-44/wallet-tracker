@@ -1,6 +1,7 @@
 package app.wallettracker.data
 
 import android.content.Context
+import android.os.SystemClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +26,7 @@ enum class RatesFrequency(val millis: Long) {
  */
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val resolver = context.contentResolver
 
     private val _theme = MutableStateFlow(enumOr(sp.getString("app_theme", null), AppTheme.LIME))
     val theme: StateFlow<AppTheme> = _theme.asStateFlow()
@@ -207,6 +209,11 @@ class Prefs(context: Context) {
         _reminderTime.value = minutes
     }
 
+    /** Day the reminders were last looked at (shown or not), so one missed while the phone was off is caught up. */
+    var lastReminderCheck: Long
+        get() = sp.getLong("last_reminder_check", 0L)
+        set(v) = sp.edit().putLong("last_reminder_check", v).apply()
+
     /** Day (epoch day) of the last reminder shown, so a day never gets two. */
     var lastReminderDay: Long
         get() = sp.getLong("last_reminder_day", 0L)
@@ -271,30 +278,70 @@ class Prefs(context: Context) {
         _onboarded.value = done
     }
 
-    /** Stores only a salted hash of the PIN, never the PIN itself. */
+    /** Stores only a salted, slow hash of the PIN, never the PIN itself. */
     fun setPin(pin: String?) {
+        clearWrongPins()
         if (pin == null) {
-            sp.edit().remove("pin_hash").remove("pin_salt").putBoolean("biometric", false).apply()
+            sp.edit().remove("pin_hash").remove("pin_salt").remove("pin_kind").putBoolean("biometric", false).apply()
             _lockEnabled.value = false
             _biometric.value = false
             return
         }
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }.toHex()
-        sp.edit().putString("pin_salt", salt).putString("pin_hash", hash(salt, pin)).putInt("pin_length", pin.length).apply()
+        sp.edit().putString("pin_salt", salt).putString("pin_hash", slowHash(salt, pin)).putInt("pin_kind", 2).putInt("pin_length", pin.length).apply()
         _lockEnabled.value = true
     }
 
     fun checkPin(pin: String): Boolean {
         val salt = sp.getString("pin_salt", null) ?: return false
-        return sp.getString("pin_hash", null) == hash(salt, pin)
+        if (pinWait() > 0) return false
+        // Counted before the answer: closing the app right after a wrong try doesn't save the try.
+        val tries = sp.getInt("pin_tries", 0) + 1
+        sp.edit().putInt("pin_tries", tries).putLong("pin_tried_at", SystemClock.elapsedRealtime()).putInt("pin_boot", boot()).commit()
+        val slow = sp.getInt("pin_kind", 1) == 2
+        val ok = MessageDigest.isEqual((if (slow) slowHash(salt, pin) else hash(salt, pin)).toByteArray(), sp.getString("pin_hash", "").orEmpty().toByteArray())
+        if (ok) {
+            clearWrongPins()
+            if (!slow) setPin(pin) // a PIN from before 2.7.2: stored the new way from now on
+        }
+        return ok
     }
+
+    /**
+     * Milliseconds to wait before another PIN can be tried: none for the first 5 wrong ones, then half a minute, a
+     * minute, two… up to 15. Measured with the phone's running time, so changing the clock doesn't help; a restart begins it again.
+     */
+    fun pinWait(): Long {
+        val tries = sp.getInt("pin_tries", 0)
+        if (tries < 5) return 0L
+        val wait = minOf(30_000L shl minOf(tries - 5, 10), 15 * 60_000L)
+        val now = SystemClock.elapsedRealtime()
+        if (sp.getInt("pin_boot", 0) != boot()) sp.edit().putLong("pin_tried_at", now).putInt("pin_boot", boot()).commit()
+        return (sp.getLong("pin_tried_at", now) + wait - now).coerceIn(0L, wait)
+    }
+
+    /** Unlocked (also with the fingerprint): the count of wrong PINs starts again. */
+    fun clearWrongPins() { if (sp.contains("pin_tries")) sp.edit().remove("pin_tries").remove("pin_tried_at").remove("pin_boot").apply() }
+
+    private fun boot(): Int = runCatching { android.provider.Settings.Global.getInt(resolver, android.provider.Settings.Global.BOOT_COUNT) }.getOrDefault(0)
+
+    private fun slowHash(salt: String, pin: String): String =
+        javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+            .generateSecret(javax.crypto.spec.PBEKeySpec(pin.toCharArray(), salt.toByteArray(), 100_000, 256)).encoded.toHex()
 
     fun setBiometric(on: Boolean) {
         sp.edit().putBoolean("biometric", on).apply()
         _biometric.value = on
     }
 
+    /** The folder this app has written its backup to. An installation from before 2.7.2 that already made one: the current folder. */
+    var backupWrittenTo: String?
+        get() = sp.getString("backup_written_to", null) ?: _backupUri.value?.takeIf { _lastBackup.value > 0L }
+        set(v) = sp.edit().putString("backup_written_to", v).apply()
+
     fun setBackupUri(uri: String?) {
+        // Remember what was written so far before the folder changes (see [backupWrittenTo]).
+        backupWrittenTo?.let { sp.edit().putString("backup_written_to", it).apply() }
         sp.edit().putString("backup_uri", uri).apply()
         _backupUri.value = uri
     }

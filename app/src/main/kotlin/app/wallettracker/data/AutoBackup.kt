@@ -28,10 +28,19 @@ object AutoBackup {
             BackupFrequency.DAILY -> 24L * 3600_000
             BackupFrequency.WEEKLY -> 7L * 24 * 3600_000
         }
-        return now - prefs.lastBackup.value >= interval
+        val since = now - prefs.lastBackup.value
+        return since >= interval || since < 0 // the phone's clock was ahead once: don't wait for that day
     }
 
+    /**
+     * The backup file found in a folder this app has never written to (after a new installation, or when another folder
+     * is chosen) may be the only copy of the user's data: it's kept under this name instead of being replaced.
+     */
+    fun keptName(day: java.time.LocalDate) = "wallet-tracker-old-$day.json"
+
+
     /** Returns true if a checked backup file was written. [progress] goes from 0 to 1 through the real steps. */
+    @Synchronized // "Back up now" and the automatic one never at the same time
     fun run(context: Context, prefs: Prefs, data: AppData, progress: (Float) -> Unit = {}): Boolean {
         val tree = prefs.backupUri.value?.let(Uri::parse) ?: return false
         if (!data.loaded) return false
@@ -62,11 +71,17 @@ object AutoBackup {
 
             // 3. The new file is good: remove every older backup, then give the new one the final name.
             val tempId = DocumentsContract.getDocumentId(temp)
+            if (prefs.backupWrittenTo != tree.toString()) {
+                files(resolver, tree).firstOrNull { it.first == FILE_NAME }?.let { (_, id) ->
+                    DocumentsContract.renameDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, id), keptName(java.time.LocalDate.now()))
+                }
+            }
             files(resolver, tree).filter { isOurs(it.first) && it.second != tempId }.forEach { delete(resolver, tree, it.second) }
             progress(0.9f)
             runCatching { DocumentsContract.renameDocument(resolver, temp, FILE_NAME) }
 
             prefs.setLastBackup(System.currentTimeMillis())
+            prefs.backupWrittenTo = tree.toString()
             progress(1f)
             true
         }.getOrDefault(false)

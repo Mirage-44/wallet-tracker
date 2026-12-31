@@ -45,9 +45,9 @@ object Recurrence {
 
     /**
      * Entries that are due up to [today], plus the updated recurring item (with its new next date).
-     * Nothing is created for inactive items.
+     * Nothing is created for inactive items. [received]: a transfer to an account in another currency, what arrives there.
      */
-    fun due(r: Recurring, today: LocalDate, now: Long = System.currentTimeMillis()): Pair<List<Txn>, Recurring> {
+    fun due(r: Recurring, today: LocalDate, now: Long = System.currentTimeMillis(), received: Long? = null): Pair<List<Txn>, Recurring> {
         if (!r.active) return emptyList<Txn>() to r
         val start = LocalDate.ofEpochDay(r.startDate)
         var next = LocalDate.ofEpochDay(r.nextDate)
@@ -57,7 +57,7 @@ object Recurrence {
             out += Txn(
                 kind = r.kind, date = next.toEpochDay(), amount = r.amount, categoryId = r.categoryId,
                 accountId = r.accountId, toAccountId = r.toAccountId, fee = r.fee, note = r.note,
-                createdAt = now + guard, recurringId = r.id, subcategoryId = r.subcategoryId,
+                createdAt = now + guard, recurringId = r.id, subcategoryId = r.subcategoryId, amountIn = received,
             )
             next = after(r.frequency, start, next)
             guard++

@@ -116,10 +116,28 @@ private fun isTabSwitch(from: String?, to: String?): Boolean {
     return from in tabs && to in tabs
 }
 
-private fun NavHostController.openTab(route: String) = navigate(route) {
-    popUpTo(Routes.HOME) { saveState = true }
-    launchSingleTop = true
-    restoreState = true
+private fun NavHostController.openTab(route: String) {
+    // Home is always at the bottom: go back to it. (Opened like the other tabs it brought back the pages that were
+    // open on top of it, e.g. Settings › Guide.)
+    if (route == Routes.HOME) popBackStack(Routes.HOME, inclusive = false, saveState = true)
+    else navigate(route) {
+        popUpTo(Routes.HOME) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+/**
+ * What the page [e] may do with the navigation. While a page slides away it can still be tapped: a second tap on
+ * "Save" or on an arrow went back twice, a double tap on a row opened its page twice. Only the page on top may move.
+ */
+private class PageNav(private val nav: NavHostController, private val e: androidx.navigation.NavBackStackEntry) {
+    val onTop get() = nav.currentBackStackEntry?.id == e.id
+    fun navigate(route: String) { if (onTop) nav.navigate(route) }
+    fun popBackStack() { if (onTop) nav.popBackStack() }
+    fun openTab(route: String) { if (onTop) nav.openTab(route) }
+    /** Closes this page and opens another one instead. */
+    fun replaceWith(route: String) { if (onTop) { nav.popBackStack(); nav.navigate(route) } }
 }
 
 @Composable
@@ -132,7 +150,9 @@ fun AppNav(vm: AppViewModel) {
     var detailsId by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<Long?>(null) }
     var splitId by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<Long?>(null) }
     val appData by vm.data.collectAsState()
-    detailsId?.let { id ->
+    val locked by vm.locked.collectAsState()
+    val windows = unlockedOnce(locked)
+    if (windows) detailsId?.let { id ->
         val t = appData.transactions.firstOrNull { it.id == id }
         if (t == null) detailsId = null
         else TxDetailsSheet(
@@ -142,7 +162,7 @@ fun AppNav(vm: AppViewModel) {
             onSplit = if (t.kind == TxKind.EXPENSE && t.linkedTo == null) ({ splitId = id; detailsId = null }) else null,
         )
     }
-    splitId?.let { id ->
+    if (windows) splitId?.let { id ->
         appData.transactions.firstOrNull { it.id == id }?.let { t ->
             app.wallettracker.ui.screens.SplitDialog(vm, t) { splitId = null }
         } ?: run { splitId = null }
@@ -153,7 +173,6 @@ fun AppNav(vm: AppViewModel) {
     val tourTargets = androidx.compose.runtime.remember { TourTargets() }
     val tourOn by vm.tourOn.collectAsState()
     val celebration by vm.celebration.collectAsState()
-    val locked by vm.locked.collectAsState()
     androidx.compose.runtime.LaunchedEffect(route, appData.loaded, celebration, locked, tourOn) {
         val r = route ?: return@LaunchedEffect
         if (r in Tours.all && appData.loaded && celebration == null && !locked && !vm.tourSeen(r) && tourOn == null) {
@@ -162,7 +181,7 @@ fun AppNav(vm: AppViewModel) {
         }
     }
     val offerCoins by vm.offerCoinsFor.collectAsState()
-    offerCoins?.let { id ->
+    if (windows) offerCoins?.let { id ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { vm.offerCoinsFor.value = null },
             text = { Text(stringResource(R.string.crypto_offer_coins, appData.accountById[id]?.name.orEmpty())) },
@@ -252,7 +271,7 @@ fun AppNav(vm: AppViewModel) {
                 else slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 3 } + fadeOut(tween(200))
             },
         ) {
-            composable(Routes.HOME) {
+            composable(Routes.HOME) { e -> val nav = PageNav(nav, e);
                 HomeScreen(
                     vm,
                     onAdd = { nav.navigate(Routes.edit()) },
@@ -276,48 +295,50 @@ fun AppNav(vm: AppViewModel) {
                     onDebts = { nav.navigate(Routes.DEBTS) },
                 )
             }
-            composable(Routes.DEBTS) {
+            composable(Routes.DEBTS) { e -> val nav = PageNav(nav, e);
                 app.wallettracker.ui.screens.DebtsScreen(
                     vm, onBack = { nav.popBackStack() }, onEdit = { nav.navigate(Routes.debt(it)) },
                     onPeople = { nav.navigate(Routes.PEOPLE) }, onRepay = { nav.navigate(Routes.edit(debt = it)) },
                 )
             }
             composable(Routes.DEBT_EDIT, arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = 0L })) { e ->
+                val nav = PageNav(nav, e)
                 app.wallettracker.ui.screens.DebtEditScreen(vm, e.arguments?.getLong("id") ?: 0L, onClose = { nav.popBackStack() })
             }
-            composable(Routes.PEOPLE) { app.wallettracker.ui.screens.PeopleScreen(vm, onBack = { nav.popBackStack() }) }
-            composable(Routes.HOME_SETTINGS) { app.wallettracker.ui.screens.HomeSettingsScreen(vm, onBack = { nav.popBackStack() }) }
-            composable(Routes.ENTRY_SETTINGS) { app.wallettracker.ui.screens.EntrySettingsScreen(vm, onBack = { nav.popBackStack() }) }
-            composable(Routes.GOALS) {
+            composable(Routes.PEOPLE) { e -> val nav = PageNav(nav, e); app.wallettracker.ui.screens.PeopleScreen(vm, onBack = { nav.popBackStack() }) }
+            composable(Routes.HOME_SETTINGS) { e -> val nav = PageNav(nav, e); app.wallettracker.ui.screens.HomeSettingsScreen(vm, onBack = { nav.popBackStack() }) }
+            composable(Routes.ENTRY_SETTINGS) { e -> val nav = PageNav(nav, e); app.wallettracker.ui.screens.EntrySettingsScreen(vm, onBack = { nav.popBackStack() }) }
+            composable(Routes.GOALS) { e -> val nav = PageNav(nav, e);
                 app.wallettracker.ui.screens.GoalsScreen(vm, onBack = { nav.popBackStack() }, onEdit = { nav.navigate(Routes.goal(it)) })
             }
             composable(Routes.GOAL_EDIT, arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = 0L })) { e ->
+                val nav = PageNav(nav, e)
                 app.wallettracker.ui.screens.GoalEditScreen(vm, e.arguments?.getLong("id") ?: 0L, onClose = { nav.popBackStack() })
             }
             composable(Routes.IMPORT, arguments = listOf(navArgument("check") { type = NavType.BoolType; defaultValue = false })) { e ->
-                app.wallettracker.ui.screens.ImportScreen(vm, onBack = { nav.popBackStack() }, onOpenInbox = {
-                    nav.popBackStack()
-                    nav.navigate(Routes.INBOX)
-                }, check = e.arguments?.getBoolean("check") ?: false, onOpenTx = { detailsId = it })
+                val nav = PageNav(nav, e)
+                app.wallettracker.ui.screens.ImportScreen(vm, onBack = { nav.popBackStack() }, onOpenInbox = { nav.replaceWith(Routes.INBOX) }, check = e.arguments?.getBoolean("check") ?: false, onOpenTx = { detailsId = it })
             }
-            composable(Routes.INBOX) { app.wallettracker.ui.screens.InboxScreen(vm, onBack = { nav.popBackStack() }) }
-            composable(Routes.ENTRIES) {
+            composable(Routes.INBOX) { e -> val nav = PageNav(nav, e); app.wallettracker.ui.screens.InboxScreen(vm, onBack = { nav.popBackStack() }) }
+            composable(Routes.ENTRIES) { e -> val nav = PageNav(nav, e);
                 TransactionsScreen(vm, onAdd = { nav.navigate(Routes.edit()) }, onOpenTx = { detailsId = it })
             }
-            composable(Routes.CHARTS) {
+            composable(Routes.CHARTS) { e -> val nav = PageNav(nav, e);
                 ChartsScreen(vm, onOpenFiltered = { nav.openTab(Routes.ENTRIES) }, onSummary = { nav.navigate(Routes.SUMMARY) }, onOpenMap = { nav.navigate(Routes.map(it)) }, onStoreCities = { nav.navigate(Routes.STORE_CITIES) },
                     onTrips = { nav.navigate(Routes.TRIPS) }, onOpenTrip = { nav.navigate(Routes.trip(it)) }, onNewTrip = { nav.navigate(Routes.tripEdit()) })
             }
-            composable(Routes.STORE_CITIES) {
+            composable(Routes.STORE_CITIES) { e -> val nav = PageNav(nav, e);
                 app.wallettracker.ui.screens.StoreCitiesScreen(vm, onBack = { nav.popBackStack() })
             }
             composable(Routes.MAP, arguments = listOf(navArgument("pin") { type = NavType.BoolType; defaultValue = false })) { e ->
+                val nav = PageNav(nav, e)
                 app.wallettracker.ui.screens.MapScreen(vm, e.arguments?.getBoolean("pin") ?: false, onBack = { nav.popBackStack() }, onOpenFiltered = { nav.openTab(Routes.ENTRIES) })
             }
-            composable(Routes.TRIPS) {
+            composable(Routes.TRIPS) { e -> val nav = PageNav(nav, e);
                 app.wallettracker.ui.screens.TripsScreen(vm, onBack = { nav.popBackStack() }, onNew = { nav.navigate(Routes.tripEdit()) }, onOpen = { nav.navigate(Routes.trip(it)) })
             }
             composable(Routes.TRIP, arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = 0L })) { e ->
+                val nav = PageNav(nav, e)
                 val id = e.arguments?.getLong("id") ?: 0L
                 app.wallettracker.ui.screens.TripScreen(
                     vm, id, onBack = { nav.popBackStack() }, onEdit = { nav.navigate(Routes.tripEdit(id)) },
@@ -325,11 +346,12 @@ fun AppNav(vm: AppViewModel) {
                 )
             }
             composable(Routes.TRIP_EDIT, arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = 0L })) { e ->
+                val nav = PageNav(nav, e)
                 val id = e.arguments?.getLong("id") ?: 0L
                 app.wallettracker.ui.screens.TripEditScreen(
                     vm, id, onClose = { nav.popBackStack() },
                     // A new trip opens its page; an edited one goes back to it.
-                    onSaved = { saved -> nav.popBackStack(); if (id == 0L) nav.navigate(Routes.trip(saved)) },
+                    onSaved = { saved -> if (id == 0L) nav.replaceWith(Routes.trip(saved)) else nav.popBackStack() },
                 )
             }
             composable(
@@ -345,6 +367,7 @@ fun AppNav(vm: AppViewModel) {
                 enterTransition = { slideInVertically(tween(260)) { it / 4 } + fadeIn(tween(260)) },
                 popExitTransition = { slideOutVertically(tween(200)) { it / 4 } + fadeOut(tween(200)) },
             ) { e ->
+                val nav = PageNav(nav, e)
                 val id = e.arguments?.getLong("id") ?: 0L
                 val kind = e.arguments?.getString("kind")?.takeIf { it.isNotEmpty() }?.let { TxKind.valueOf(it) }
                 val linkTo = e.arguments?.getLong("linkTo")?.takeIf { it > 0 }
@@ -353,7 +376,7 @@ fun AppNav(vm: AppViewModel) {
                 val trip = e.arguments?.getLong("trip")?.takeIf { it > 0 }
                 EditTransactionScreen(vm, id, kind, onClose = { nav.popBackStack() }, linkTo = linkTo, linkKind = link, repayDebt = debt, presetTrip = trip)
             }
-            composable(Routes.SETTINGS) {
+            composable(Routes.SETTINGS) { e -> val nav = PageNav(nav, e);
                 SettingsScreen(
                     vm,
                     SettingsNav(
@@ -378,20 +401,21 @@ fun AppNav(vm: AppViewModel) {
                     ),
                 )
             }
-            composable(Routes.SUMMARY) {
+            composable(Routes.SUMMARY) { e -> val nav = PageNav(nav, e);
                 MonthlySummaryScreen(vm, onBack = { nav.popBackStack() }, onOpenTx = { detailsId = it })
             }
-            composable(Routes.CURRENCIES) { CurrenciesScreen(vm, onBack = { nav.popBackStack() }) }
-            composable(Routes.RECURRING) { RecurringScreen(vm, onBack = { nav.popBackStack() }) }
-            composable(Routes.BUDGET) { BudgetScreen(vm, onBack = { nav.popBackStack() }) }
-            composable(Routes.SECURITY) { SecurityScreen(vm, onBack = { nav.popBackStack() }) }
-            composable(Routes.ACCOUNTS) {
+            composable(Routes.CURRENCIES) { e -> val nav = PageNav(nav, e); CurrenciesScreen(vm, onBack = { nav.popBackStack() }) }
+            composable(Routes.RECURRING) { e -> val nav = PageNav(nav, e); RecurringScreen(vm, onBack = { nav.popBackStack() }) }
+            composable(Routes.BUDGET) { e -> val nav = PageNav(nav, e); BudgetScreen(vm, onBack = { nav.popBackStack() }) }
+            composable(Routes.SECURITY) { e -> val nav = PageNav(nav, e); SecurityScreen(vm, onBack = { nav.popBackStack() }) }
+            composable(Routes.ACCOUNTS) { e -> val nav = PageNav(nav, e);
                 AccountsScreen(vm, onBack = { nav.popBackStack() }, onEdit = { nav.navigate(Routes.account(it)) })
             }
             composable(Routes.ACCOUNT_EDIT, arguments = listOf(navArgument("id") { type = NavType.LongType; defaultValue = 0L })) { e ->
+                val nav = PageNav(nav, e)
                 AccountEditScreen(vm, e.arguments?.getLong("id") ?: 0L, onClose = { nav.popBackStack() })
             }
-            composable(Routes.CATEGORIES) {
+            composable(Routes.CATEGORIES) { e -> val nav = PageNav(nav, e);
                 CategoriesScreen(vm, onBack = { nav.popBackStack() }, onEdit = { id, kind -> nav.navigate(Routes.category(id, kind)) })
             }
             composable(
@@ -401,6 +425,7 @@ fun AppNav(vm: AppViewModel) {
                     navArgument("kind") { type = NavType.StringType; defaultValue = CategoryKind.EXPENSE.name },
                 ),
             ) { e ->
+                val nav = PageNav(nav, e)
                 CategoryEditScreen(
                     vm,
                     e.arguments?.getLong("id") ?: 0L,
@@ -408,7 +433,7 @@ fun AppNav(vm: AppViewModel) {
                     onClose = { nav.popBackStack() },
                 )
             }
-            composable(Routes.GUIDE) { app.wallettracker.ui.screens.GuideScreen(onBack = { nav.popBackStack() }, onAction = openGuide) }
+            composable(Routes.GUIDE) { e -> val nav = PageNav(nav, e); app.wallettracker.ui.screens.GuideScreen(onBack = { nav.popBackStack() }, onAction = { if (nav.onTop) openGuide(it) }) }
         }
     }
     tourOn?.takeIf { it == route }?.let { id ->

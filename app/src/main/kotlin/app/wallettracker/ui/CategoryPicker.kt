@@ -502,7 +502,7 @@ private fun NameDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = text, onValueChange = { text = it; names.onTyped(it) }, singleLine = true, shape = WShape.field,
                     label = { Text(stringResource(R.string.name)) },
@@ -771,7 +771,7 @@ class NamesState(private val appLang: String, typed: String, initial: Map<String
 @Composable
 fun rememberNamesState(typed: String, initial: Map<String, String>): NamesState {
     val lang = appLanguage(LocalContext.current)
-    return remember { NamesState(lang, typed, initial) }
+    return remember(initial) { NamesState(lang, typed, initial) }
 }
 
 @Composable

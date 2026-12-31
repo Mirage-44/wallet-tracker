@@ -16,7 +16,7 @@ internal data class PdfLine(val page: Int, val y: Double, val size: Double, val 
 /** The words of a PDF and where they are: a PDF has no table, only text drawn at a position. */
 internal object PdfText {
 
-    fun lines(file: PdfFile): List<PdfLine> = file.pages().flatMapIndexed { i, p -> lines(i, PdfPageReader(file).read(p)) }
+    fun lines(file: PdfFile): List<PdfLine> { val work = PdfWork(); return file.pages().flatMapIndexed { i, p -> lines(i, PdfPageReader(file, work).read(p)) } }
 
     internal class Glyph(val text: String, val x0: Double, val x1: Double, val y: Double, val size: Double)
 
@@ -62,8 +62,15 @@ internal object PdfText {
     }
 }
 
+/** How much drawing is left to follow in a file: pieces that draw each other over and over would never end. */
+private class PdfWork(private var left: Long = 400_000_000) {
+    fun take(bytes: Int): Boolean { left -= bytes + 2_000; return left > 0 }
+}
+
 /** Follows a page's drawing instructions and collects its letters. */
-private class PdfPageReader(private val file: PdfFile) {
+private class PdfPageReader(private val file: PdfFile, private val work: PdfWork) {
+    /** The pieces being drawn now: one that draws itself is drawn once. */
+    private val drawing = ArrayList<PdfStream>()
     private val out = ArrayList<PdfText.Glyph>()
     private val fonts = HashMap<Any?, PdfFont>()
 
@@ -153,10 +160,13 @@ private class PdfPageReader(private val file: PdfFile) {
                 "gs" -> file.list(file.dict(file.dict(resources["ExtGState"])[(args.firstOrNull() as? PdfName)?.v])["Font"]).takeIf { it.size == 2 }?.let { s.font = font(it[0]); s.size = file.number(it[1]) ?: s.size }
                 "Do" -> {
                     val x = file.resolve(file.dict(resources["XObject"])[(args.firstOrNull() as? PdfName)?.v]) as? PdfStream
-                    if (x != null && file.name(x.dict["Subtype"]) == "Form" && depth < 12) {
+                    if (x != null && file.name(x.dict["Subtype"]) == "Form" && depth < 12 && drawing.none { it === x } && work.take(x.roughEnd - x.start)) {
                         val inner = s.copy()
                         file.list(x.dict["Matrix"]).mapNotNull { file.number(it) }.takeIf { it.size == 6 }?.let { inner.ctm = times(it.toDoubleArray(), inner.ctm) }
-                        run(file.data(x), file.dict(x.dict["Resources"]).ifEmpty { resources }, inner, depth + 1)
+                        val inside = file.data(x)
+                        drawing += x
+                        if (work.take(inside.size)) run(inside, file.dict(x.dict["Resources"]).ifEmpty { resources }, inner, depth + 1)
+                        drawing.removeAt(drawing.size - 1)
                     }
                 }
                 "ID" -> { // a small picture inside the page: skipped

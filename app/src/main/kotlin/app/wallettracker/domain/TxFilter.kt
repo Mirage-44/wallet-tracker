@@ -144,6 +144,8 @@ data class TxFilter(
             }
             val parts = w.split(',', '.')
             return if (parts.size == 2) {
+                // A longer number (a bank reference pasted in the search) is no amount.
+                if (parts[0].length > 15) return false
                 val cents = parts[0].toLong() * 100 + parts[1].padEnd(2, '0').toLong()
                 amounts.any { it == cents }
             } else {

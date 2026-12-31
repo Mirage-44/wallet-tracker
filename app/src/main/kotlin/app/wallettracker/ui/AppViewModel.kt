@@ -4,6 +4,7 @@ import app.wallettracker.domain.StatementCheck
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.wallettracker.R
 import app.wallettracker.WalletApp
 import app.wallettracker.data.Account
 import app.wallettracker.data.RatesOnline
@@ -53,6 +54,7 @@ import app.wallettracker.domain.TxFilter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -107,6 +109,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val locked = MutableStateFlow(prefs.lockEnabled.value)
 
     fun unlock() {
+        prefs.clearWrongPins()
         locked.value = false
     }
 
@@ -116,6 +119,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun checkPin(pin: String) = prefs.checkPin(pin)
+    /** Milliseconds until another PIN can be tried (after too many wrong ones). */
+    fun pinWait(): Long = prefs.pinWait()
     fun setPin(pin: String?) = prefs.setPin(pin)
     fun setBiometric(on: Boolean) = prefs.setBiometric(on)
 
@@ -146,14 +151,34 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun onAppStop() {
         val toOwnPicker = pickerAt != 0L && SystemClock.elapsedRealtime() - pickerAt < 5_000
         pickerAt = 0L
+        stoppedAt = SystemClock.elapsedRealtime()
         if (prefs.lockEnabled.value && !toOwnPicker) locked.value = true
+        // "Hide amounts on opening" means every opening, also when the app was still in memory.
+        if (prefs.privacyOnStart.value && !toOwnPicker) { if (!prefs.privacy.value) hideAtOnce = true; prefs.setPrivacy(true) }
         if (prefs.onboarded.value && AutoBackup.isDue(prefs)) {
             viewModelScope.launch(Dispatchers.IO) { AutoBackup.run(app, prefs, data.value) }
         }
     }
 
+    /** When the app last left the screen (phone's running time); 0 = not yet. */
+    private var stoppedAt = 0L
+    /** Amounts hidden while the app was away: on return they must be gone from the first moment, without the soft change. */
+    var hideAtOnce = false
+    private var lastDay = java.time.LocalDate.now()
+
     /** Activity came back: add recurring entries now due, and update rates if the user asked for that. */
     fun onAppStart() {
+        // Away for one of its own pickers, but for longer than choosing a file takes: ask for the PIN after all.
+        // (Once: this also runs when the phone is turned, and that isn't coming back.)
+        val left = stoppedAt
+        stoppedAt = 0L
+        if (left != 0L && SystemClock.elapsedRealtime() - left > 120_000) lockNow()
+        // Charts showed the current month and a new one began: show the new one.
+        val today = java.time.LocalDate.now()
+        if (today != lastDay) {
+            chartPeriod.value.let { if (it.contains(lastDay.toEpochDay())) chartPeriod.value = it.copy(anchor = today) }
+            lastDay = today
+        }
         if (prefs.onboarded.value) {
             repo.refreshRecurring()
             autoUpdateRates()
@@ -235,7 +260,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      */
     suspend fun loadStatement(uri: Uri, password: String = ""): FileProblem? = withContext(Dispatchers.IO) {
         try {
-            val bytes = app.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@withContext FileProblem.NOT_READ
+            val bytes = app.contentResolver.openInputStream(uri)?.use { readUpTo(it, MAX_STATEMENT) } ?: return@withContext FileProblem.NOT_READ
             data.first { it.loaded }
             when (val f = BankStatements.read(uri.lastPathSegment ?: "file", bytes, password)) {
                 is StatementFile.Ready -> {
@@ -261,6 +286,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 PdfProblem.Reason.NO_LINES -> FileProblem.NO_LINES
             }
         } catch (e: Exception) {
+            FileProblem.NOT_READ
+        } catch (e: OutOfMemoryError) { // a damaged file can ask for absurd amounts of memory: it's just not readable
+            FileProblem.NOT_READ
+        } catch (e: StackOverflowError) {
             FileProblem.NOT_READ
         }
     }
@@ -318,13 +347,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun decideImportLine(ref: String, kind: TxKind, cat: Long?, sub: Long?, counter: Long?, note: String): Int {
         val s = importSession.value ?: return 0
         val edited = s.lines.firstOrNull { it.ref == ref } ?: return 0
-        val key = ImportPlanner.key(edited.line.description)
+        val key = ImportPlanner.ruleKey(edited.line.description)
         val d = data.value
         var others = 0
         val lines = s.lines.map { l ->
             when {
                 l.ref == ref -> l.copy(kind = kind, categoryId = cat, subcategoryId = sub, counterAccountId = counter, note = note, include = true)
-                key.isNotBlank() && ImportPlanner.key(l.line.description) == key && (l.line.amount < 0) == (edited.line.amount < 0) &&
+                key.isNotBlank() && ImportPlanner.ruleKey(l.line.description) == key && (l.line.amount < 0) == (edited.line.amount < 0) &&
                     (ImportPlanner.needsAttention(l, d) || l.suggestion == Suggestion.KEYWORD) && l.duplicateOf == null -> {
                     others++
                     l.copy(kind = kind, categoryId = cat, subcategoryId = sub, counterAccountId = counter)
@@ -336,25 +365,34 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return others
     }
 
-    suspend fun applyImport(): Repository.ImportResult? {
+    private var importing: kotlinx.coroutines.Deferred<Repository.ImportResult?>? = null
+
+    /**
+     * Saves the reviewed lines, once: a second tap, or the page drawn again after turning the phone while it saves,
+     * waits for the same import instead of starting another one.
+     */
+    suspend fun applyImport(): Repository.ImportResult? =
+        (importing?.takeIf { it.isActive } ?: viewModelScope.async { runImport() }.also { importing = it }).await()
+
+    private suspend fun runImport(): Repository.ImportResult? {
         val s = importSession.value ?: return null
         val r = repo.applyImport(s.plan, s.lines)
         // Transfers the user confirmed: the same shop will be proposed as a transfer to that account next time.
         prefs.addTransferRules(
             s.lines.filter { it.include && it.kind == TxKind.TRANSFER && it.counterAccountId != null }
-                .associate { ImportPlanner.key(it.line.description) to it.counterAccountId!! }
+                .associate { ImportPlanner.ruleKey(it.line.description) to it.counterAccountId!! }
         )
         importSession.value = null
+        checkingStatement = false // the next file is an import again, not a check
         return r
     }
 
     fun clearImport() { importSession.value = null; importColumns.value = null; checkingStatement = false }
 
-    /** From the check: the lines missing in the app go to the usual review (categories, then import). */
-    fun addMissingFromCheck() {
+    /** From the check: the lines missing in the app go to the usual review (categories, "maybe already recorded", then import). */
+    fun addMissingFromCheck(missing: List<ImportLine>) {
         val s = importSession.value ?: return
-        val missing = statementCheck()?.missing ?: return
-        importSession.value = s.copy(check = false, lines = missing.map { it.copy(include = true, duplicateOf = null) })
+        importSession.value = s.copy(check = false, lines = missing.map { it.copy(include = true) })
     }
 
     /** The check for the file being looked at ([bankTyped]: the bank's balance the user typed, if the file has none). */
@@ -367,7 +405,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun resolveInboxLine(item: InboxItem, t: Txn) {
         if (t.kind == TxKind.TRANSFER && item.accountId != null) {
             val other = if (t.accountId == item.accountId) t.toAccountId else t.accountId
-            other?.let { prefs.addTransferRules(mapOf(ImportPlanner.key(item.description) to it)) }
+            other?.let { prefs.addTransferRules(mapOf(ImportPlanner.ruleKey(item.description) to it)) }
         }
         repo.resolveInboxLine(item, t)
     }
@@ -394,7 +432,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun updateCryptoPrices(): PricesResult {
         val (priced, result) = priceCoins(data.value.holdings)
-        if (result == PricesResult.UPDATED) repo.updateHoldings(priced)
+        if (result == PricesResult.UPDATED) repo.updatePrices(priced)
         return result
     }
 
@@ -430,13 +468,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun saveCryptoAccount(a: Account, holdings: List<Holding>) = repo.saveCryptoAccount(a, holdings)
 
     fun saveDownloadedPrices(accountId: Long, priced: List<Holding>) {
-        val stored = data.value.holdingsOf[accountId].orEmpty()
-        val updated = stored.mapNotNull { s ->
-            priced.firstOrNull { it.symbol == s.symbol && it.priceSource != null && !s.priceTyped }
-                ?.let { s.copy(priceEur = it.priceEur, pricedAt = it.pricedAt, priceSource = it.priceSource, coinId = s.coinId ?: it.coinId) }
-                ?.takeIf { it != s }
-        }
-        if (updated.isNotEmpty()) repo.updateHoldings(updated)
+        repo.updatePrices(priced.map { it.copy(accountId = accountId) })
     }
 
     val offerCoinsFor = MutableStateFlow<Long?>(null)
@@ -447,7 +479,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun togglePrivacy() = prefs.setPrivacy(!prefs.privacy.value)
     fun setPrivacyOnStart(on: Boolean) = prefs.setPrivacyOnStart(on)
     fun setHideInRecents(on: Boolean) = prefs.setHideInRecents(on)
-    fun setBackupUri(uri: String?) = prefs.setBackupUri(uri)
+    fun setBackupUri(uri: String?) {
+        val old = prefs.backupUri.value
+        prefs.setBackupUri(uri)
+        // The app no longer needs the folder it leaves: give the permission back.
+        if (old != null && old != uri) runCatching {
+            app.contentResolver.releasePersistableUriPermission(Uri.parse(old), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        }
+    }
     fun setBackupFrequency(f: BackupFrequency) = prefs.setBackupFrequency(f)
 
     suspend fun backupNow(onProgress: (Float) -> Unit = {}): Boolean =
@@ -544,6 +583,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return@withContext null
         }
         val table = RatesOnline.combine(ecb, un)
+        // The main currency was changed while the download ran: these rates would be for the old one.
+        if (data.value.mainCurrency != main) return@withContext null
         val found = wanted.mapNotNull { c -> RatesOnline.perMain(table, main, c)?.let { c to it } }.toMap()
         if (found.isNotEmpty()) repo.setRates(found)
         prefs.setLastRatesOnline(System.currentTimeMillis())
@@ -555,19 +596,42 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun saveRecurring(r: Recurring) = repo.saveRecurring(r)
     fun deleteRecurring(id: Long) = repo.deleteRecurring(id)
 
-    fun exportBackup(): String = Backup.export(data.value)
+    /** The backup as text. Waits for the data: right after Android restarted the app there would be nothing in it yet. */
+    suspend fun exportBackup(): String = withContext(Dispatchers.Default) { Backup.export(data.first { it.loaded }) }
 
-    /** Returns null on success, or a short reason on failure. */
-    suspend fun importBackup(text: String): String? = try {
-        val restored = Backup.import(text)
+    /** Restores a backup file. Returns null on success, or why it didn't work (a text of the app). */
+    suspend fun importBackup(text: String): Int? = try {
+        val restored = withContext(Dispatchers.Default) { Backup.import(text) }
         repo.replaceAll(restored)
         filter.value = TxFilter()
         celebration.value = Celebration(restored = true, accounts = restored.accounts.size, entries = restored.transactions.size)
         null
-    } catch (e: IllegalArgumentException) {
-        e.message ?: "invalid file"
+    } catch (e: Backup.Problem) {
+        when (e.reason) {
+            Backup.Reason.NOT_OURS -> R.string.backup_err_not_ours
+            Backup.Reason.NEWER -> R.string.backup_err_newer
+            Backup.Reason.DAMAGED -> R.string.backup_err_damaged
+        }
     } catch (e: Exception) {
-        "invalid file"
+        R.string.backup_err_damaged
+    }
+
+    companion object {
+        /** Bigger than any statement; a video picked by mistake is not read into memory. */
+        private const val MAX_STATEMENT = 40_000_000
+        const val MAX_BACKUP = 60_000_000
+
+        /** The bytes of a file, or null when it's longer than [limit]. */
+        fun readUpTo(input: java.io.InputStream, limit: Int): ByteArray? {
+            val out = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) return out.toByteArray()
+                if (out.size() + n > limit) return null
+                out.write(buffer, 0, n)
+            }
+        }
     }
 
     /** Backup restored from the first-launch setup. */
@@ -577,8 +641,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val celebration = MutableStateFlow<Celebration?>(null)
     fun dismissCelebration() { celebration.value = null }
 
-    /** Saves everything chosen in the first-launch setup. */
+    private var finishing = false
+
+    /** Saves everything chosen in the first-launch setup (once, also when the button is tapped twice). */
     fun finishSetup() {
+        if (finishing) return
+        finishing = true
         val s = setup
         viewModelScope.launch {
             val lang = if (app.resources.configuration.locales[0].language == "it") Translate.IT else Translate.EN
