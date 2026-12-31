@@ -321,6 +321,25 @@ fun EditTransactionScreen(
     var editFee by remember { mutableStateOf(false) }
     var editRefund by remember { mutableStateOf(false) }
 
+    /**
+     * What the user has written here, to ask before it's thrown away. Not what the page fills in by itself (the trip of
+     * the day, the last account, a card's own fee); in a new entry a tap on an account or a day alone isn't worth a question.
+     */
+    fun written(): String {
+        fun money(s: String): Any = Money.parse(s) ?: s
+        val typed = listOf(
+            money(amountText), note.trim(), place.trim(), city.trim(), online, shop.trim(), categoryId, subcategoryId, personId,
+            split, splitTexts.filterValues { it.isNotBlank() }.toSortedMap().mapValues { money(it.value) }, money(feeText), money(receivedText),
+            catSplit, partRows.map { listOf(it.categoryId, it.subcategoryId, money(it.text)) }, hasFee && !feeOfCard, extraTyped, money(extraText),
+            hasRefund, money(refundText), refundNote.trim(), linkedTo, link, debtId,
+        )
+        val chosen = if (existing != null) listOf(kind, accountId, toAccountId, date, tripId, country, shopSame) else emptyList()
+        return (typed + chosen).toString()
+    }
+    /** [written] when the page was opened. */
+    var atStart by rememberSaveable { mutableStateOf<String?>(null) }
+    var askLeave by rememberSaveable { mutableStateOf(false) }
+
     LaunchedEffect(data.loaded) {
         if (initialized || !data.loaded) return@LaunchedEffect
         val t = existing
@@ -375,6 +394,7 @@ fun EditTransactionScreen(
         if (existing == null && linkTo != null && linkKind != null) applyLink(linkTo, linkKind)
         if (existing == null && repayDebt != null) applyDebt(repayDebt, opened = true)
         initialized = true
+        atStart = written()
     }
     // A new entry's trip follows its date (until chosen by hand).
     LaunchedEffect(date, initialized) {
@@ -544,6 +564,10 @@ fun EditTransactionScreen(
         onClose()
     }
 
+    // Closed by mistake (the X or the phone's Back) with something written: ask first. With the number pad open, Back closes the pad.
+    val unsaved = !saved && atStart != null && atStart != written()
+    androidx.activity.compose.BackHandler(enabled = unsaved) { askLeave = true }
+
     /** The new payment's own fee, on or off ("Commissione pagata"). A card with a foreign-payment fee remembers it for its next payments. */
     fun setFee(on: Boolean) {
         hasFee = on
@@ -577,7 +601,7 @@ fun EditTransactionScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.close)) }
+                    IconButton(onClick = { if (unsaved) askLeave = true else onClose() }) { Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.close)) }
                 },
                 title = { Text(stringResource(if (existing != null) R.string.edit_entry else R.string.new_entry)) },
                 actions = {
@@ -878,6 +902,16 @@ fun EditTransactionScreen(
             },
             dismissButton = { TextButton(onClick = { pickDate = false }) { Text(stringResource(R.string.cancel)) } },
         ) { DatePicker(state) }
+    }
+
+    if (askLeave) {
+        AlertDialog(
+            onDismissRequest = { askLeave = false },
+            title = { Text(stringResource(R.string.leave_title)) },
+            text = { Text(stringResource(R.string.leave_text)) },
+            confirmButton = { TextButton(onClick = { askLeave = false; onClose() }) { Text(stringResource(R.string.leave_yes)) } },
+            dismissButton = { TextButton(onClick = { askLeave = false }) { Text(stringResource(R.string.leave_no)) } },
+        )
     }
 
     if (confirmDelete && existing != null) {

@@ -118,18 +118,6 @@ fun LockScreen(
     pinWait: () -> Long = { 0L },
 ) {
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val shake = remember { Animatable(0f) }
-    var entered by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf(false) }
-    var wait by remember { mutableLongStateOf(pinWait()) }
-    LaunchedEffect(error, active) {
-        wait = pinWait()
-        while (wait > 0) {
-            kotlinx.coroutines.delay(minOf(wait, 500L))
-            wait = pinWait()
-        }
-    }
     val canBio = biometric && remember { Biometrics.available(ctx) }
     val askBio = { ctx.findActivity()?.let { Biometrics.prompt(it, onUnlock) } }
 
@@ -162,21 +150,48 @@ fun LockScreen(
         IconBadge(Icons.Rounded.Lock, MaterialTheme.colorScheme.primary, size = 72.dp)
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        PinEntry(pinLength, stringResource(R.string.enter_pin), checkPin, onUnlock, pinWait, active, onBiometric = if (canBio) ({ askBio() }) else null, space = 24.dp, padSpace = 40.dp)
+    }
+}
+
+/**
+ * Asks for the PIN in use: the sentence, the dots and the number pad. After too many wrong ones it makes the user wait.
+ * On the lock page, and before the PIN is changed or switched off.
+ */
+@Composable
+fun PinEntry(
+    pinLength: Int, prompt: String, checkPin: (String) -> Boolean, onRight: () -> Unit, pinWait: () -> Long = { 0L }, active: Boolean = true,
+    onBiometric: (() -> Unit)? = null, space: androidx.compose.ui.unit.Dp = 16.dp, padSpace: androidx.compose.ui.unit.Dp = 24.dp,
+) {
+    val scope = rememberCoroutineScope()
+    val shake = remember { Animatable(0f) }
+    var entered by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf(false) }
+    var wait by remember { mutableLongStateOf(pinWait()) }
+    LaunchedEffect(error, active) {
+        wait = pinWait()
+        while (wait > 0) {
+            kotlinx.coroutines.delay(minOf(wait, 500L))
+            wait = pinWait()
+        }
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             if (wait > 0) ((wait + 999) / 1000).let { s -> stringResource(R.string.lock_wait, "%d:%02d".format(s / 60, s % 60)) }
-            else stringResource(if (error) R.string.wrong_pin else R.string.enter_pin),
+            else if (error) stringResource(R.string.wrong_pin) else prompt,
             color = if (error || wait > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(space))
         PinDots(pinLength, entered.length, shake)
-        Spacer(Modifier.height(40.dp))
+        Spacer(Modifier.height(padSpace))
         PinPad(
             onDigit = { d ->
                 if (wait <= 0 && entered.length < pinLength) {
                     entered += d
                     error = false
                     if (entered.length == pinLength) {
-                        if (checkPin(entered)) onUnlock()
+                        if (checkPin(entered)) onRight()
                         else {
                             error = true
                             entered = ""
@@ -187,7 +202,7 @@ fun LockScreen(
                 }
             },
             onDelete = { entered = entered.dropLast(1) },
-            onBiometric = if (canBio) ({ askBio() }) else null,
+            onBiometric = onBiometric,
         )
     }
 }

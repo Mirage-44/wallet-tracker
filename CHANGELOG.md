@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.7.3
+
+The app asks before something is lost.
+
+- **Leaving an entry you haven't saved**: if you wrote something and close the page by mistake, the app asks first. An empty page, or an entry you only looked at, closes at once as before.
+- **Dividing an expense twice**: if it's already divided, the app says with whom, so the same people don't end up owing you the money twice. You can still go on.
+- **The app lock**: changing the PIN or turning the lock off asks for the current PIN.
+- **Notifications**: a new switch in Settings → Privacy & security, "Hide names and amounts in notifications". Reminders then only say how many there are. It's off until you turn it on, and works with or without the app lock.
+- No database change: your data and backups stay exactly as before.
+
 ## 2.7.2
 
 A big check-up of the whole app. **If you use the app lock, please update.**

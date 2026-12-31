@@ -267,6 +267,7 @@ fun SettingsScreen(vm: AppViewModel, nav: SettingsNav) {
         SettingHit(stringResource(R.string.change_pin), sPrivacy, "pin codice cambia change code", Icons.Rounded.Lock, nav.security),
         SettingHit(stringResource(R.string.use_fingerprint), sPrivacy, "impronta biometria viso fingerprint biometric face", Icons.Rounded.Lock, nav.security),
         SettingHit(stringResource(R.string.start_hidden), sPrivacy, "nascondi importi occhio apertura hide amounts eye start", Icons.Rounded.Lock, nav.security),
+        SettingHit(stringResource(R.string.hide_notifications), sPrivacy, "notifiche promemoria nomi importi nascondi privacy notifications reminders names amounts hide", Icons.Rounded.Lock, nav.security),
         SettingHit(stringResource(R.string.hide_recents), sPrivacy, "app recenti quadrato anteprima schermata recent apps square preview screenshot", Icons.Rounded.Lock, nav.security),
         SettingHit(stringResource(R.string.language), stringResource(R.string.language), "lingua italiano inglese language italian english", Icons.Rounded.Translate) { showLanguage = true },
         SettingHit(stringResource(R.string.about), stringResource(R.string.about), "versione informazioni offline version info", Icons.Rounded.Info) { goToGroup("about") },

@@ -75,6 +75,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val privacy: StateFlow<Boolean> = prefs.privacy
     val privacyOnStart: StateFlow<Boolean> = prefs.privacyOnStart
     val hideInRecents: StateFlow<Boolean> = prefs.hideInRecents
+    val hideInNotifications: StateFlow<Boolean> = prefs.hideInNotifications
     val entryScale: StateFlow<Float> = prefs.entryScale
     fun setEntryScale(v: Float) = prefs.setEntryScale(v)
     val rowTitle: StateFlow<app.wallettracker.data.RowField> = prefs.rowTitle
@@ -479,6 +480,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun togglePrivacy() = prefs.setPrivacy(!prefs.privacy.value)
     fun setPrivacyOnStart(on: Boolean) = prefs.setPrivacyOnStart(on)
     fun setHideInRecents(on: Boolean) = prefs.setHideInRecents(on)
+    fun setHideInNotifications(on: Boolean) = prefs.setHideInNotifications(on)
     fun setBackupUri(uri: String?) {
         val old = prefs.backupUri.value
         prefs.setBackupUri(uri)

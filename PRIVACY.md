@@ -46,14 +46,14 @@ Tapping **Source code** in Settings → About opens the project's page in your o
 |---|---|
 | Internet | Only for the exchange-rate files, crypto prices and coin search above. |
 | Biometric | Optional fingerprint / face unlock of the app lock. |
-| Notifications | Optional reminders for recurring bills and overdue credits/debts. |
+| Notifications | Optional reminders for recurring bills and overdue credits/debts. A switch keeps names and amounts out of them. |
 | Run at start-up | To re-arm those reminders after the phone restarts. |
 
 Contacts are never read: when you pick someone from your phone's contacts, Android's own picker hands the app only that one contact.
 
 ## Security features
 
-- Optional app lock with PIN and fingerprint; it locks again whenever you leave the app, and after five wrong PINs each new try has to wait longer.
+- Optional app lock with PIN and fingerprint; changing the PIN or turning the lock off asks for the current PIN. It locks again whenever you leave the app, and after five wrong PINs each new try has to wait longer.
 - The app's screen is hidden in the recent-apps view and can't be screenshotted (can be changed in Settings).
 - Amounts can be hidden with one tap, and hidden at every start.
 

@@ -124,6 +124,10 @@
     <string name="err_transfer_accounts">Pick both accounts.</string>
     <string name="err_transfer_same">The two accounts must be different.</string>
     <string name="err_received">Enter the amount received.</string>
+    <string name="leave_title">Leave without saving?</string>
+    <string name="leave_text">What you typed will be lost.</string>
+    <string name="leave_yes">Leave</string>
+    <string name="leave_no">Keep typing</string>
     <string name="delete_entry_title">Delete this entry?</string>
     <string name="delete_entry_text">It will be removed for good.</string>
 
@@ -244,6 +248,7 @@
     <string name="wrong_pin">Wrong PIN, try again</string>
     <string name="lock_wait">Too many wrong PINs: try again in %1$s</string>
     <string name="pin_digits">%1$d digits</string>
+    <string name="current_pin">Enter your current PIN</string>
     <string name="choose_pin">Choose a PIN</string>
     <string name="confirm_pin">Type it again to confirm</string>
     <string name="pin_mismatch">The PINs didn\'t match. Choose again.</string>
@@ -437,6 +442,8 @@
     <string name="unarchive_all">Turn all archived categories back on (%1$d)</string>
     <string name="select_all">All</string>
     <string name="select_none">None</string>
+    <string name="hide_notifications">Hide names and amounts in notifications</string>
+    <string name="hide_notifications_hint">Reminders only say how many there are</string>
     <string name="hide_recents">Hide in recent apps</string>
     <string name="hide_recents_hint">Recent apps don\'t show what\'s inside the app. This also blocks screenshots of the app.</string>
     <!-- v1.4: sub-categories -->
@@ -777,6 +784,12 @@
     <string name="person_email">E-mail</string>
     <string name="person_delete_title">Delete %1$s?</string>
     <string name="person_delete_text">Their credits and debts are deleted too. Entries stay as they are.</string>
+    <string name="split_again_title">Already divided</string>
+    <string name="split_again_yes">Divide again</string>
+    <plurals name="split_again_text">
+        <item quantity="one">You already divided this expense with %1$s. If you divide it again, they will owe you the money twice.</item>
+        <item quantity="other">You already divided this expense with %1$s. If you divide it again, they will owe you the money twice.</item>
+    </plurals>
     <string name="split_title">Split with others</string>
     <string name="split_with">Who shared it with you?</string>
     <string name="split_include_me">I pay my share too</string>
@@ -986,7 +999,7 @@
     <string name="guide_settings_search_body">At the top of Settings there\'s a search: type what you\'re looking for (e.g. “pin”, “reminders”, “backup”, “currency”) and you find the setting, even inside another page. Tap it to open it.</string>
 
     <string name="guide_lock_title">PIN, fingerprint and privacy</string>
-    <string name="guide_lock_body">Settings → Privacy &amp; security.\n• “App lock”: a PIN asked every time you come back to the app. “Fingerprint”: unlock without the PIN.\n• “Hide amounts on opening”: the app starts with figures hidden.\n• “Hide in recent apps”: the open-apps screen shows only the logo.\n• The eye at the top hides or shows amounts at any time.</string>
+    <string name="guide_lock_body">Settings → Privacy &amp; security.\n• “App lock”: a PIN asked every time you come back to the app. “Fingerprint”: unlock without the PIN.\n• “Hide amounts on opening”: the app starts with figures hidden.\n• “Hide in recent apps”: the open-apps screen shows only the logo.\n• “Hide names and amounts in notifications”: a reminder only says “2 reminders”.\n• Changing the PIN or turning the lock off asks for the current PIN.\n• The eye at the top hides or shows amounts at any time.</string>
     <string name="guide_backup_title">Backup and restore</string>
     <string name="guide_backup_body">Your data is only on this phone: make backups.\n• Settings → Backup → “Export backup”: saves a file wherever you want.\n• “Automatic backup”: choose a folder and how often (daily or weekly); “Back up now” does it right away.\n• “Restore backup”: loads a backup file (it replaces the current data, after asking).\n• New phone: copy the file to the new phone and, at the first start, choose “Restore from a backup file”.\nThe file holds all your data: keep it somewhere safe.</string>
     <string name="guide_privacy_title">Where is my data?</string>

@@ -518,8 +518,8 @@ fun SecurityScreen(vm: AppViewModel, onBack: () -> Unit) {
     val startHidden by vm.privacyOnStart.collectAsState()
     val hideInRecents by vm.hideInRecents.collectAsState()
     val bioAvailable = remember { Biometrics.available(ctx) }
-    var settingPin by remember { mutableStateOf(false) }
-    var confirmOff by remember { mutableStateOf(false) }
+    val hideInNotifications by vm.hideInNotifications.collectAsState()
+    var pinJob by remember { mutableStateOf<PinJob?>(null) }
 
     SubScaffold(stringResource(R.string.privacy_security), onBack) { pad ->
         Column(
@@ -527,16 +527,17 @@ fun SecurityScreen(vm: AppViewModel, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ToggleRow(stringResource(R.string.app_lock), stringResource(R.string.app_lock_hint), lockEnabled) { on ->
-                if (on) settingPin = true else confirmOff = true
+                pinJob = if (on) PinJob.NEW else PinJob.OFF
             }
             if (lockEnabled) {
-                TextButton(onClick = { settingPin = true }) { Text(stringResource(R.string.change_pin)) }
+                TextButton(onClick = { pinJob = PinJob.CHANGE }) { Text(stringResource(R.string.change_pin)) }
                 if (bioAvailable) {
                     ToggleRow(stringResource(R.string.use_fingerprint), stringResource(R.string.fingerprint_hint), biometric) { vm.setBiometric(it) }
                 }
             }
             ToggleRow(stringResource(R.string.start_hidden), stringResource(R.string.start_hidden_hint), startHidden) { vm.setPrivacyOnStart(it) }
             ToggleRow(stringResource(R.string.hide_recents), stringResource(R.string.hide_recents_hint), hideInRecents) { vm.setHideInRecents(it) }
+            ToggleRow(stringResource(R.string.hide_notifications), stringResource(R.string.hide_notifications_hint), hideInNotifications) { vm.setHideInNotifications(it) }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.Top) {
                 Icon(Icons.Rounded.Warning, null, tint = MaterialTheme.colorScheme.outline)
@@ -546,32 +547,32 @@ fun SecurityScreen(vm: AppViewModel, onBack: () -> Unit) {
         }
     }
 
-    if (settingPin) {
-        Dialog(onDismissRequest = { settingPin = false }) {
-            Card(shape = WShape.pill) {
-                Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(stringResource(R.string.app_lock), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(16.dp))
-                    PinSetup(onDone = { pin ->
-                        vm.setPin(pin)
-                        settingPin = false
-                    })
-                }
+    pinJob?.let { job -> PinJobDialog(job, vm.pinLength, vm::checkPin, vm::pinWait, onSet = { vm.setPin(it); pinJob = null }, onDismiss = { pinJob = null }) }
+}
+
+enum class PinJob { NEW, CHANGE, OFF }
+
+/**
+ * A new PIN, another one, or none ([onSet] with null). Changing it or switching it off asks for the one in use first:
+ * else whoever holds the open app for a moment could lock its owner out, or take the lock away.
+ */
+@Composable
+fun PinJobDialog(job: PinJob, pinLength: Int, checkPin: (String) -> Boolean, pinWait: () -> Long, onSet: (String?) -> Unit, onDismiss: () -> Unit) {
+    var known by remember(job) { mutableStateOf(job == PinJob.NEW) }
+    Dialog(onDismissRequest = onDismiss) {
+        Card(shape = WShape.pill) {
+            Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    stringResource(when (job) { PinJob.NEW -> R.string.app_lock; PinJob.CHANGE -> R.string.change_pin; PinJob.OFF -> R.string.lock_off_title }),
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                Spacer(Modifier.height(16.dp))
+                if (known) PinSetup(onDone = onSet)
+                else app.wallettracker.ui.PinEntry(pinLength, stringResource(R.string.current_pin), checkPin, onRight = { if (job == PinJob.OFF) onSet(null) else known = true }, pinWait = pinWait)
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
             }
         }
-    }
-    if (confirmOff) {
-        AlertDialog(
-            onDismissRequest = { confirmOff = false },
-            title = { Text(stringResource(R.string.lock_off_title)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    vm.setPin(null)
-                    confirmOff = false
-                }) { Text(stringResource(R.string.ok)) }
-            },
-            dismissButton = { TextButton(onClick = { confirmOff = false }) { Text(stringResource(R.string.cancel)) } },
-        )
     }
 }
 

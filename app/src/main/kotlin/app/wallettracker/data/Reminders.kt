@@ -99,17 +99,7 @@ object Reminders {
             context, 1, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val public = Notification.Builder(context, DEBT_CHANNEL).setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.app_name))
-            .setContentText(context.resources.getQuantityString(R.plurals.reminder_count, list.size, list.size)).build()
-        val n = Notification.Builder(context, DEBT_CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.debts_overdue_title))
-            .setContentText(lines.joinToString(", "))
-            .setStyle(Notification.InboxStyle().also { s -> lines.forEach { s.addLine(it) } })
-            .setContentIntent(open).setAutoCancel(true)
-            .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(public)
-            .build()
+        val n = notification(context, DEBT_CHANNEL, context.getString(R.string.debts_overdue_title), lines, prefs.hideInNotifications.value, open)
         nm.notify(DEBT_NOTIFICATION_ID, n)
         prefs.lastDebtAlertDay = today.toEpochDay()
     }
@@ -144,24 +134,25 @@ object Reminders {
             context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        // On the lock screen only "Wallet Tracker: 2 reminders" shows, not the details.
-        val public = Notification.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.app_name))
-            .setContentText(context.resources.getQuantityString(R.plurals.reminder_count, list.size, list.size))
-            .build()
-        val n = Notification.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title)
-            .setContentText(lines.joinToString(", "))
-            .setStyle(Notification.InboxStyle().also { s -> lines.forEach { s.addLine(it) } })
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setPublicVersion(public)
-            .build()
+        val n = notification(context, CHANNEL, title, lines, prefs.hideInNotifications.value, open)
         nm.notify(NOTIFICATION_ID, n)
         prefs.lastReminderDay = today.toEpochDay()
+    }
+
+    /** What the phone shows: a line for each reminder, or with [hide] only how many there are. */
+    fun notification(context: Context, channel: String, title: String, lines: List<String>, hide: Boolean, open: PendingIntent?): Notification {
+        val count = context.resources.getQuantityString(R.plurals.reminder_count, lines.size, lines.size)
+        // On the lock screen only "Wallet Tracker: 2 reminders" shows, not the details.
+        val public = Notification.Builder(context, channel).setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.app_name)).setContentText(count).build()
+        return Notification.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(if (hide) count else lines.joinToString(", "))
+            .also { b -> if (!hide) b.setStyle(Notification.InboxStyle().also { s -> lines.forEach { s.addLine(it) } }) }
+            .setContentIntent(open).setAutoCancel(true)
+            .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(public)
+            .build()
     }
 
     private fun alarmIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(

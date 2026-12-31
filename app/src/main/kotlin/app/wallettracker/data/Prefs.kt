@@ -228,6 +228,15 @@ class Prefs(context: Context) {
     }
 
     /** Window marked secure: blank card in recent apps (even the live one), no screenshots. On by default. */
+    /** Reminders only say how many there are: no names, no amounts (whoever sees the phone could read them). */
+    private val _hideInNotifications = MutableStateFlow(sp.getBoolean("hide_in_notifications", false))
+    val hideInNotifications: StateFlow<Boolean> = _hideInNotifications.asStateFlow()
+
+    fun setHideInNotifications(on: Boolean) {
+        sp.edit().putBoolean("hide_in_notifications", on).apply()
+        _hideInNotifications.value = on
+    }
+
     private val _hideInRecents = MutableStateFlow(sp.getBoolean("hide_in_recents", true))
     val hideInRecents: StateFlow<Boolean> = _hideInRecents.asStateFlow()
 

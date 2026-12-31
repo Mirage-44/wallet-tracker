@@ -123,6 +123,10 @@
     <string name="err_transfer_accounts">Scegli entrambi i conti.</string>
     <string name="err_transfer_same">I due conti devono essere diversi.</string>
     <string name="err_received">Inserisci l\'importo ricevuto.</string>
+    <string name="leave_title">Uscire senza salvare?</string>
+    <string name="leave_text">Quello che hai scritto andrà perso.</string>
+    <string name="leave_yes">Esci</string>
+    <string name="leave_no">Continua a scrivere</string>
     <string name="delete_entry_title">Eliminare questo movimento?</string>
     <string name="delete_entry_text">Verrà rimosso definitivamente.</string>
 
@@ -243,6 +247,7 @@
     <string name="wrong_pin">PIN sbagliato, riprova</string>
     <string name="lock_wait">Troppi PIN sbagliati: riprova tra %1$s</string>
     <string name="pin_digits">%1$d cifre</string>
+    <string name="current_pin">Inserisci il PIN attuale</string>
     <string name="choose_pin">Scegli un PIN</string>
     <string name="confirm_pin">Ripetilo per conferma</string>
     <string name="pin_mismatch">I PIN non coincidono. Scegli di nuovo il PIN.</string>
@@ -434,6 +439,8 @@
     <string name="unarchive_all">Riattiva tutte le categorie archiviate (%1$d)</string>
     <string name="select_all">Tutte</string>
     <string name="select_none">Nessuna</string>
+    <string name="hide_notifications">Nascondi nomi e importi nelle notifiche</string>
+    <string name="hide_notifications_hint">I promemoria dicono solo quanti sono</string>
     <string name="hide_recents">Nascondi nelle app recenti</string>
     <string name="hide_recents_hint">Nelle app recenti non si vede il contenuto dell\'app. Blocca anche gli screenshot.</string>
     <!-- v1.4: sub-categories -->
@@ -790,6 +797,13 @@
     <string name="person_email">E-mail</string>
     <string name="person_delete_title">Eliminare %1$s?</string>
     <string name="person_delete_text">Vengono eliminati anche i suoi crediti e debiti. I movimenti restano come sono.</string>
+    <string name="split_again_title">Già diviso</string>
+    <string name="split_again_yes">Dividi di nuovo</string>
+    <plurals name="split_again_text">
+        <item quantity="one">Hai già diviso questa spesa con %1$s. Se la dividi di nuovo, risulterà che ti deve i soldi due volte.</item>
+        <item quantity="many">Hai già diviso questa spesa con %1$s. Se la dividi di nuovo, risulterà che ti devono i soldi due volte.</item>
+        <item quantity="other">Hai già diviso questa spesa con %1$s. Se la dividi di nuovo, risulterà che ti devono i soldi due volte.</item>
+    </plurals>
     <string name="split_title">Dividi con altri</string>
     <string name="split_with">Con chi l\'hai diviso?</string>
     <string name="split_include_me">Pago anche io la mia parte</string>
@@ -999,7 +1013,7 @@
     <string name="guide_settings_search_body">In cima alle Impostazioni c\'è una ricerca: scrivi cosa cerchi (es. «pin», «promemoria», «backup», «valuta») e trovi l\'impostazione, anche se è dentro un\'altra pagina. Toccala per aprirla.</string>
 
     <string name="guide_lock_title">PIN, impronta e privacy</string>
-    <string name="guide_lock_body">Impostazioni → Privacy e sicurezza.\n• «Blocco app»: un PIN chiesto ogni volta che torni nell\'app. «Impronta»: sblocca senza PIN.\n• «Nascondi gli importi all\'apertura»: l\'app parte con le cifre nascoste.\n• «Nascondi nelle app recenti»: nella schermata delle app aperte si vede solo il logo.\n• L\'occhio in alto nasconde o mostra gli importi in qualsiasi momento.</string>
+    <string name="guide_lock_body">Impostazioni → Privacy e sicurezza.\n• «Blocco app»: un PIN chiesto ogni volta che torni nell\'app. «Impronta»: sblocca senza PIN.\n• «Nascondi gli importi all\'apertura»: l\'app parte con le cifre nascoste.\n• «Nascondi nelle app recenti»: nella schermata delle app aperte si vede solo il logo.\n• «Nascondi nomi e importi nelle notifiche»: un promemoria dice solo «2 promemoria».\n• Per cambiare il PIN o togliere il blocco serve il PIN attuale.\n• L\'occhio in alto nasconde o mostra gli importi in qualsiasi momento.</string>
     <string name="guide_backup_title">Backup e ripristino</string>
     <string name="guide_backup_body">I tuoi dati sono solo sul telefono: fai dei backup.\n• Impostazioni → Backup → «Esporta backup»: salva un file dove vuoi.\n• «Backup automatico»: scegli una cartella e la frequenza (ogni giorno o settimana); «Fai il backup ora» lo fa subito.\n• «Ripristina backup»: carica un file di backup (sostituisce i dati attuali, dopo una conferma).\n• Telefono nuovo: copia il file sul nuovo telefono e alla prima apertura scegli «Ripristina da un file di backup».\nIl file contiene tutti i tuoi dati: tienilo in un posto sicuro.</string>
     <string name="guide_privacy_title">Dove sono i miei dati?</string>

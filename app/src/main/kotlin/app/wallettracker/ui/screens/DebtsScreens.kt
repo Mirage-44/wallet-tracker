@@ -692,6 +692,22 @@ fun PersonDialog(vm: AppViewModel, initial: Person?, onDismiss: () -> Unit, onSa
 @Composable
 fun SplitDialog(vm: AppViewModel, t: Txn, onDismiss: () -> Unit) {
     val data by vm.data.collectAsState()
+    // Already divided: dividing it again makes the same people owe the money twice, so say it first. (Looked at once, when it opens.)
+    val already = remember(t.id) {
+        data.debts.filter { it.originTxnId == t.id && it.direction == DebtDirection.OWED_TO_ME }.sortedBy { it.id }.mapNotNull { data.personById[it.personId]?.name }.distinct()
+    }
+    var goOn by androidx.compose.runtime.saveable.rememberSaveable(t.id) { mutableStateOf(already.isEmpty()) }
+    if (!goOn) {
+        val names = android.icu.text.ListFormatter.getInstance(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]).format(already)
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.split_again_title)) },
+            text = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.split_again_text, already.size, names)) },
+            confirmButton = { TextButton(onClick = { goOn = true }) { Text(stringResource(R.string.split_again_yes)) } },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        )
+        return
+    }
     val chosen = remember { mutableStateListOf<Long>() }
     val texts = remember { androidx.compose.runtime.mutableStateMapOf<Long, String>() }
     val edited = remember { mutableStateListOf<Long>() }
