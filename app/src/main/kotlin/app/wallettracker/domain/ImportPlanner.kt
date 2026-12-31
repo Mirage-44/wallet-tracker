@@ -207,30 +207,30 @@ object ImportPlanner {
     /** The same transfer already in the app (e.g. from the other bank's statement): same accounts, same money, ±3 days. */
     private fun existingTransfer(data: AppData, accountId: Long, other: Long, l: StatementLine, claimed: Set<Long>): Txn? {
         val amount = abs(l.amount)
-        return data.transactions.firstOrNull { t ->
-            t.kind == TxKind.TRANSFER && t.id !in claimed && abs(t.date - l.date) <= 3 &&
+        return data.transactions.filter { t ->
+            t.kind == TxKind.TRANSFER && t.id !in claimed && l.daysFrom(t.date) <= 3 &&
                 (if (l.amount < 0) t.accountId == accountId && t.toAccountId == other else t.accountId == other && t.toAccountId == accountId) &&
                 close(if (l.amount < 0) t.amount else t.received, amount)
-        }
+        }.minByOrNull { l.daysFrom(it.date) }
     }
 
     /** A transfer already in the app, with any other account, that moved this money in/out of this account (±3 days). */
     private fun anyTransferTouching(data: AppData, accountId: Long, l: StatementLine, claimed: Set<Long>): Txn? {
         val amount = abs(l.amount)
-        return data.transactions.firstOrNull { t ->
-            t.kind == TxKind.TRANSFER && t.id !in claimed && abs(t.date - l.date) <= 3 &&
+        return data.transactions.filter { t ->
+            t.kind == TxKind.TRANSFER && t.id !in claimed && l.daysFrom(t.date) <= 3 &&
                 (if (l.amount < 0) t.accountId == accountId && close(t.amount, amount) else t.toAccountId == accountId && close(t.received, amount))
-        }
+        }.minByOrNull { l.daysFrom(it.date) }
     }
 
     /** A transfer imported from a different file that moved this money in/out of this account. */
     private fun importedTransferTouching(data: AppData, source: String, accountId: Long, l: StatementLine, claimed: Set<Long>): Txn? {
         val amount = abs(l.amount)
-        return data.transactions.firstOrNull { t ->
+        return data.transactions.filter { t ->
             t.kind == TxKind.TRANSFER && t.id !in claimed && t.importRef != null && !t.importRef.startsWith("$source|") &&
-                abs(t.date - l.date) <= 3 &&
+                l.daysFrom(t.date) <= 3 &&
                 (if (l.amount < 0) t.accountId == accountId && close(t.amount, amount) else t.toAccountId == accountId && close(t.received, amount))
-        }
+        }.minByOrNull { l.daysFrom(it.date) }
     }
 
     /** Equal, or within a small fee (some services keep a little of each top-up). */
@@ -239,10 +239,10 @@ object ImportPlanner {
     /** An entry typed by hand that looks like the same movement: same account and kind, same amount, ±3 days. */
     private fun duplicateOf(data: AppData, accountId: Long, kind: TxKind, l: StatementLine, claimed: Set<Long>): Txn? {
         val amount = abs(l.amount)
-        return data.transactions.firstOrNull { t ->
-            t.importRef == null && t.id !in claimed && t.kind == kind && abs(t.date - l.date) <= 3 &&
+        return data.transactions.filter { t ->
+            t.importRef == null && t.id !in claimed && t.kind == kind && l.daysFrom(t.date) <= 3 &&
                 (t.accountId == accountId && t.amount == amount || t.splits.any { it.accountId == accountId && it.amount == amount })
-        }
+        }.minByOrNull { l.daysFrom(it.date) }
     }
 
     // ---------------------------------------------------------------- categories

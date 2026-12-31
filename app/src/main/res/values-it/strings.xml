@@ -1001,12 +1001,33 @@
     <string name="check_bank_missing">Questo file non dice il saldo della banca. Se vuoi confrontarlo, scrivilo qui (lo trovi nell\'estratto conto).</string>
     <string name="check_bank_type">Saldo della banca al %1$s</string>
     <string name="check_explained">Aggiungendo queste %1$d righe il saldo torna uguale a quello della banca ✓</string>
-    <string name="check_still_off">Anche aggiungendole resta una differenza di %1$s: guarda le voci che ci sono solo nell\'app.</string>
+    <string name="check_parts">Da dove viene la differenza</string>
+    <string name="check_parts_whole">Insieme fanno tutta la differenza, al centesimo ✓</string>
+    <string name="check_likely_title">Probabilmente qui: importo diverso</string>
+    <string name="check_likely_text">Il saldo della banca comprende già %1$s che l\'estratto conto non elenca ancora. Nell\'app la voce più vicina è questa, segnata %2$s: probabilmente è lo stesso pagamento. Controlla lo scontrino o l\'app della banca, poi toccala per correggerla.</string>
+    <string name="check_different_title">Importo diverso (%1$d)</string>
+    <string name="check_different_hint">È lo stesso movimento, ma l\'importo non è uguale. Tocca per correggerlo.</string>
+    <string name="check_bank_and_app">Banca %1$s · App %2$s</string>
+    <string name="check_rest_title">Non elencato nell\'estratto conto</string>
+    <string name="check_rest_text">Nessuna riga dell\'estratto conto spiega questo importo. O la banca lo conta già senza elencarlo ancora (succede con i pagamenti degli ultimi giorni: ricontrolla tra qualche giorno), oppure i due saldi erano già diversi il %1$s, quando comincia il confronto (nell\'app: %2$s).</string>
+    <string name="check_waiting_title">Messe da parte da un\'importazione (%1$d)</string>
+    <string name="check_waiting_hint">Righe di un\'importazione precedente che sono in «Da gestire» o che hai lasciato fuori: non sono nel saldo.</string>
+    <string name="check_recent_title">Forse non ancora in banca (%1$d)</string>
+    <string name="check_recent_hint">Movimenti degli ultimi giorni che l\'estratto conto non elenca: di solito arrivano dopo qualche giorno.</string>
+    <string name="check_unread">Righe non lette nel PDF</string>
+    <plurals name="check_counted">
+        <item quantity="one">%1$d movimento degli ultimi giorni non è ancora elencato, ma il saldo della banca lo comprende già.</item>
+        <item quantity="other">%1$d movimenti degli ultimi giorni non sono ancora elencati, ma il saldo della banca li comprende già.</item>
+    </plurals>
+    <plurals name="check_older">
+        <item quantity="one">%1$d riga più vecchia non viene confrontata: nell\'app il conto comincia il %2$s.</item>
+        <item quantity="other">%1$d righe più vecchie non vengono confrontate: nell\'app il conto comincia il %2$s.</item>
+    </plurals>
     <string name="check_missing_title">Mancano nell\'app (%1$d)</string>
     <string name="check_missing_hint">Ci sono nell\'estratto conto ma non tra i tuoi movimenti</string>
     <string name="check_show_all">Mostra tutte (%1$d)</string>
     <string name="check_only_app_title">Solo nell\'app (%1$d)</string>
-    <string name="check_only_app_hint">Movimenti di questi giorni che la banca non mostra: forse segnati due volte, sul conto sbagliato, con un importo diverso o non ancora passati in banca. Tocca per controllare.</string>
+    <string name="check_only_app_hint">Movimenti di questi giorni che la banca non mostra: forse segnati due volte o sul conto sbagliato. Tocca per controllare.</string>
     <string name="check_all_good_text">Ogni riga dell\'estratto conto è nell\'app e il saldo è uguale.</string>
     <plurals name="check_lines">
         <item quantity="one">%1$d riga</item>
@@ -1017,7 +1038,7 @@
         <item quantity="other">Aggiungi le %1$d righe mancanti</item>
     </plurals>
     <string name="guide_check_title">Trovare le spese dimenticate (controllo con l\'estratto conto)</string>
-    <string name="guide_check_body">1. Scarica l\'estratto conto dal sito o dall\'app della banca: va bene anche il PDF (non una scansione o una foto).\n2. Impostazioni → Importa → «Controlla con l\'estratto conto» e scegli il file.\n3. Scegli il conto: l\'app mette a confronto il saldo della banca con il suo e ti mostra le righe che mancano.\n4. «Aggiungi le righe mancanti» le porta nella solita revisione (categorie), poi le salva.\n5. Le voci «solo nell\'app» sono da controllare: magari doppie o sul conto sbagliato.</string>
+    <string name="guide_check_body">1. Scarica l\'estratto conto dal sito o dall\'app della banca: va bene anche il PDF (non una scansione o una foto).\n2. Impostazioni → Importa → «Controlla con l\'estratto conto» e scegli il file.\n3. Scegli il conto: l\'app mette a confronto il saldo della banca con il suo e ti mostra le righe che mancano.\n4. «Aggiungi le righe mancanti» le porta nella solita revisione (categorie), poi le salva.\n5. «Da dove viene la differenza» la divide al centesimo: righe mancanti, importi diversi, voci solo nell\'app (magari doppie o sul conto sbagliato) e importi che la banca conta già senza elencarli.</string>
     <string name="keypad_delete">Cancella (tieni premuto: tutto)</string>
     <string name="keypad_done">Fatto</string>
     <string name="show_main_equivalent">Mostra l\'equivalente in %1$s</string>

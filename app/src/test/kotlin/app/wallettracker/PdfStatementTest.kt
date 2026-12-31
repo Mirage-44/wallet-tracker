@@ -148,6 +148,31 @@ class PdfStatementTest {
         assertEquals(0L, s.unexplained)
     }
 
+    /**
+     * The amounts in the middle, with other columns right after them, a TOTAL line, and an opening balance that isn't
+     * the one before the first line (some banks print the one of months before): the total proves every line was read.
+     */
+    @Test
+    fun amountsInTheMiddleOfTheLine() {
+        val t = table(TestPdf().page {
+            text(400, 40, "Milano, 28/11/2026"); text(40, 60, "Saldo iniziale"); text(200, 60, "Saldo finale"); text(40, 72, "10,00€"); text(200, 72, "1.180,00€")
+            text(40, 100, "Data"); text(100, 100, "Valuta"); text(160, 100, "Descrizione"); text(330, 100, "Entrate"); text(400, 100, "Uscite"); text(446, 100, "Note"); text(530, 100, "Categorie")
+            text(40, 116, "24/11/2026"); text(100, 116, "20/11/2026"); text(160, 116, "LIBRERIA LUME"); right(445, 116, "-54,20€"); text(447, 116, "Contabilizzato"); text(530, 116, "CARTA")
+            text(160, 127, "del 20.11.2026 10:15")
+            text(40, 143, "23/11/2026"); text(100, 143, "23/11/2026"); text(160, 143, "BONIFICO DA ANNA"); right(375, 143, "1.000,00€"); text(447, 143, "Contabilizzato"); text(530, 143, "BONIFICO")
+            text(160, 154, "1.000,00 EUR Spese: 0,00 EUR")
+            text(40, 170, "21/11/2026"); text(100, 170, "21/11/2026"); text(160, 170, "BAR"); right(445, 170, "-4,00€"); text(447, 170, "Contabilizzato"); text(530, 170, "CARTA")
+            text(40, 186, "TOTALE"); right(375, 186, "1.000,00€"); right(445, 186, "-58,20€")
+        }.bytes())
+        assertEquals(listOf("Data", "Valuta", "Descrizione", "Note", "Categorie", "Entrate", "Uscite"), t.rows[t.header])
+        val s = TableImport.apply(t, t.guess)
+        assertEquals(listOf("2026-11-24 -5420 LIBRERIA LUME del 20.11.2026 10:15", "2026-11-23 100000 BONIFICO DA ANNA 1.000,00 EUR Spese: 0,00 EUR", "2026-11-21 -400 BAR"), s.short())
+        assertEquals(0L, s.unexplained)
+        assertEquals(118_000L, s.closingBalance)
+        assertEquals(LocalDate.of(2026, 11, 28).toEpochDay(), s.asOf)
+        assertEquals(listOf(LocalDate.of(2026, 11, 20).toEpochDay()), s.lines[0].otherDates)
+    }
+
     @Test
     fun signsFromTheRunningBalanceWhenNonePrinted() {
         val s = read(TestPdf().page {
@@ -283,7 +308,7 @@ internal class TestPdf(private val compress: Boolean = false, private val packed
 
     private fun draw(x: Double, y: Int, t: String) {
         val matrix = when (rotate) { 90 -> "0 1 -1 0 $y $x"; 270 -> "0 -1 1 0 ${595 - y} ${842 - x}"; else -> "1 0 0 1 $x ${842 - y}" }
-        val shown = if (coded) "<" + t.map { "%04X".format(it.code + 3) }.joinToString("") + ">" else "(" + t.replace("(", "\\(").replace(")", "\\)") + ")"
+        val shown = if (coded) "<" + t.map { "%04X".format(it.code + 3) }.joinToString("") + ">" else "(" + t.replace("(", "\\(").replace(")", "\\)").replace('€', '\u0080') + ")"
         content.append("BT /F1 $size Tf $matrix Tm $shown Tj ET\n")
     }
 

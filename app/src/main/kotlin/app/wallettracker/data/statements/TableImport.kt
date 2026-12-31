@@ -61,6 +61,8 @@ data class StatementTable(
     val signature: String,
     /** The currency written around the amounts, when no column says it (PDF). */
     val currency: String? = null,
+    /** The day the final balance is about, when the file says it (PDF). */
+    val asOf: Long? = null,
 ) {
     val columns: Int = rows.maxOfOrNull { it.size } ?: 0
     val dataRows: List<List<Any?>> get() = rows.drop(header + 1)
@@ -102,6 +104,22 @@ object TableImport {
     private val closingLabels = listOf("saldo finale", "saldo contabile", "closing balance", "saldo final", "solde final", "endsaldo", "saldo di chiusura", "eindsaldo")
     private val pendingWords = Regex("pending|in sospeso|da contabilizzare|non contabilizzat|in attesa|in lavorazione|pendente|em processamento|autorizzat|authori[sz]ed|reserved|vorgemerkt|en attente")
     private val doneWords = Regex("contabilizzat|booked|completed|posted|eseguit|settled|cleared|efetivad|concluid|gebucht|comptabilise")
+
+    /** "Contabilizzato", "Pending"…: does the cell say whether the line is final at the bank? */
+    internal fun isState(v: Any?): Boolean = Values.plain(text(v)).let { it.isNotEmpty() && (doneWords.containsMatchIn(it) || pendingWords.containsMatchIn(it)) }
+
+    private val dateInside = Regex("\\b\\d{1,2}[./\\-]\\d{1,2}[./\\-]\\d{4}\\b")
+
+    /**
+     * The other days a line speaks of: a second date column (value date) and a date written in its text ("Operazione
+     * carta del 14.11.2026"). A card payment often reaches the account days later: this is when it really happened.
+     */
+    private fun otherDates(r: List<Any?>, date: Long, m: ColumnMapping, valueColumn: Int?): List<Long> {
+        val near = (date - 31)..(date + 5)
+        return (listOfNotNull(valueColumn?.let { StatementDates.parse(r.getOrNull(it), m.dateFormat) }) +
+            m.description.flatMap { c -> dateInside.findAll(text(r.getOrNull(c))).map { StatementDates.parse(it.value, if (m.dateFormat == "mdy") "mdy" else "dmy") }.filterNotNull().toList() })
+            .filter { it != date && it in near }.distinct()
+    }
 
     fun text(v: Any?): String = when (v) {
         null -> ""
@@ -199,6 +217,10 @@ object TableImport {
     fun apply(t: StatementTable, m: ColumnMapping): Statement {
         val rows = t.dataRows
         val dc = Values.decimalComma(listOfNotNull(m.amount, m.credit, m.debit, m.balance).flatMap { c -> rows.map { it.getOrNull(c) } })
+        // A second column of dates, near the first one: the value date.
+        val valueColumn = (0 until t.columns).firstOrNull { c ->
+            c != m.date && c !in m.description && rows.count { r -> StatementDates.parse(r.getOrNull(m.date), m.dateFormat)?.let { a -> StatementDates.parse(r.getOrNull(c), m.dateFormat)?.let { b -> b in (a - 31)..(a + 31) } } == true } >= maxOf(1, rows.count { text(it.getOrNull(m.date)).isNotEmpty() } * 8 / 10)
+        }
         val statusDone = m.status?.let { s -> rows.any { doneWords.containsMatchIn(Values.plain(text(it.getOrNull(s)))) } } ?: false
         val lines = rows.mapNotNull { r ->
             val date = StatementDates.parse(r.getOrNull(m.date), m.dateFormat) ?: return@mapNotNull null
@@ -223,6 +245,7 @@ object TableImport {
                 pending = status.isNotEmpty() && (pendingWords.containsMatchIn(status) || (statusDone && !doneWords.containsMatchIn(status))),
                 balanceAfter = m.balance?.let { Values.number(r.getOrNull(it), dc) }?.let { Values.cents(it) },
                 ref = m.ref?.let { text(r.getOrNull(it)) }?.takeIf { it.isNotEmpty() },
+                otherDates = otherDates(r, date, m, valueColumn),
             )
         }.let(Values::foldFees)
         // Balances written above the table ("Saldo iniziale 1.250,00 €"), else the balance column's newest row.
@@ -238,7 +261,7 @@ object TableImport {
         val currency = lines.map { it.currency }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: t.currency
         return Statement(
             "tab:" + Values.key(t.signature), t.format, lines,
-            openingBalance = labelled(openingLabels), closingBalance = labelled(closingLabels) ?: balanceColumn, currency = currency,
+            openingBalance = labelled(openingLabels), closingBalance = labelled(closingLabels) ?: balanceColumn, currency = currency, asOf = t.asOf,
         )
     }
 }

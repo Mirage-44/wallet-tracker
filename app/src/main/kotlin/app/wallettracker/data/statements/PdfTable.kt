@@ -10,7 +10,8 @@ import kotlin.math.abs
  * - one line per movement with its date, the description going on in the lines below;
  * - the day written once, above its movements or only on the first one;
  * - the date under the movement;
- * - the amounts after the description, or between the dates and the description;
+ * - the amounts after the description, between the dates and the description, or in the middle of the line (with
+ *   columns like "Note" or "Categorie" after them);
  * - money in and money out in one signed column, in two columns, or marked D/C.
  * The balances printed in the statement are used to check the result.
  */
@@ -108,6 +109,8 @@ internal object PdfTable {
         var top = lastY
     }
 
+    private enum class Place { START, MIDDLE, END }
+
     private class Column(val x0: Double, val x1: Double, var name: String = "")
 
     private class Reader(val lines: List<PdfLine>, val today: LocalDate) {
@@ -115,8 +118,11 @@ internal object PdfTable {
         private var openingBalance: Money? = null
         private var closingBalance: Money? = null
         private val monthFirst: Boolean
-        /** "18/11 19/11 45,90 CARD PAYMENT …": the amounts come before the description. */
-        private var amountsFirst = false
+        /** Where the amounts are: at the end of the line, right after the dates, or between two pieces of text. */
+        private var place = Place.END
+        private val amountsFirst: Boolean get() = place == Place.START
+        /** [Place.MIDDLE]: the right edges of the amounts in the dated lines (their columns). */
+        private var edges: List<Double> = emptyList()
 
         init {
             val seps = lines.flatMap { l -> l.words.mapNotNull { money.matchEntire(it.text)?.groupValues?.get(6) } }
@@ -153,7 +159,8 @@ internal object PdfTable {
                 if (from < w.size && clock.matches(w[from].text) && ':' in w[from].text) from++
                 dateAt(w, from)?.takeIf { it.short == date!!.short || !it.short }?.let { value = it; from += it.words }
             }
-            if (amountsFirst) return amountsBefore(l, w, date, value, from)
+            if (place == Place.START) return amountsBefore(l, w, date, value, from)
+            if (place == Place.MIDDLE) return amountsInside(l, w, date, value, from)
             // From the right: amounts, with their signs, currencies and D/C marks.
             val found = ArrayList<Money>()
             var i = w.size - 1
@@ -211,19 +218,64 @@ internal object PdfTable {
             return Parts(l, date, value, w.subList(i, w.size), found)
         }
 
-        /** Do most dated lines have an amount right after their dates, and text after it? */
-        private fun amountsComeFirst(): Boolean {
-            var before = 0
-            var after = 0
+        /** Amounts standing in their own columns inside the line; everything else is text, before and after them. */
+        private fun amountsInside(l: PdfLine, w: List<PdfWord>, date: DateText?, value: DateText?, start: Int): Parts {
+            val found = ArrayList<Money>()
+            val text = ArrayList<PdfWord>()
+            var i = start
+            while (i < w.size) {
+                val m = if (alone(w, i, start, l.size) && edges.any { abs(it - w[i].x1) < 0.8 * l.size }) amountAt(w, i) else null
+                if (m == null) { text += w[i++]; continue }
+                var sign = m.sign
+                // A sign or a currency on its own, before or after the number, belongs to it.
+                while (text.isNotEmpty() && w[i].x0 - text.last().x1 < 1.2 * l.size && (signWord.matches(text.last().text) || currencyWord.matches(text.last().text))) {
+                    val x = text.removeAt(text.size - 1)
+                    if (sign == 0 && signWord.matches(x.text)) sign = if (x.text == "+") 1 else -1
+                }
+                i++
+                while (i < w.size && w[i].x0 - w[i - 1].x1 < 0.6 * l.size && (currencyWord.matches(w[i].text) || markWord.matches(w[i].text))) {
+                    if (markWord.matches(w[i].text)) sign = if (w[i].text in listOf("-", "−", "–", "D", "DR", "DB", "S")) -1 else 1
+                    i++
+                }
+                found += Money(m.digits, sign, m.x0, m.x1)
+            }
+            return Parts(l, date, value, text, found)
+        }
+
+        /**
+         * An amount with room before it: in a column of its own, not a number inside a sentence. (What follows it may be
+         * very close: some banks leave a point or two before the next column.)
+         */
+        private fun alone(w: List<PdfWord>, i: Int, start: Int, size: Double): Boolean {
+            if (amountAt(w, i) == null) return false
+            fun attached(x: PdfWord) = signWord.matches(x.text) || currencyWord.matches(x.text)
+            var a = i
+            while (a > start && attached(w[a - 1]) && w[a].x0 - w[a - 1].x1 < 1.2 * size) a--
+            return a == start || w[a].x0 - w[a - 1].x1 > 0.6 * size
+        }
+
+        /** Where most dated lines have their amounts. */
+        private fun findPlace(): Place {
+            val seen = HashMap<Place, Int>()
+            val inside = ArrayList<Double>()
+            fun letters(w: List<PdfWord>) = w.any { x -> x.text.count { it.isLetter() } > 3 }
             lines.forEach { l ->
                 val w = joined(l.words)
                 var i = dateAt(w, 0)?.words ?: return@forEach
                 dateAt(w, i)?.let { i += it.words }
+                val start = i
                 while (i < w.size && (signWord.matches(w[i].text) || currencyWord.matches(w[i].text))) i++
-                if (i < w.size && amountAt(w, i) != null && w.drop(i + 1).any { x -> x.text.count { it.isLetter() } > 3 }) before++
-                else if (w.indices.any { it >= i && amountAt(w, it) != null }) after++
+                val last = (start until w.size).filter { alone(w, it, start, l.size) }
+                val at = when {
+                    i < w.size && amountAt(w, i) != null && letters(w.drop(i + 1)) -> Place.START
+                    last.isNotEmpty() && letters(w.subList(start, last.first())) && letters(w.drop(last.last() + 1)) -> { last.forEach { inside += w[it].x1 }; Place.MIDDLE }
+                    (start until w.size).any { amountAt(w, it) != null } -> Place.END
+                    else -> return@forEach
+                }
+                seen.merge(at, 1, Int::plus)
             }
-            return before > after
+            edges = inside
+            return seen.maxByOrNull { it.value }?.key ?: Place.END
         }
 
         /** "1 234,56": thousands written with a space are one number. */
@@ -289,7 +341,7 @@ internal object PdfTable {
         // ------------------------------------------------------------ the movements
 
         fun table(): StatementTable? {
-            amountsFirst = amountsComeFirst()
+            place = findPlace()
             val dated = balances()
             // Do the lines start with full dates or with dates without the year?
             val full = lines.map { parts(it, false, null) }
@@ -374,7 +426,7 @@ internal object PdfTable {
                             pending = all to l.y
                             return@forEachIndexed
                         }
-                        if (here && c != null && gapBefore != null && gapBefore < 2.2 * l.size && c.extra < 8) {
+                        if (here && c != null && gapBefore != null && gapBefore < 2.2 * l.size && c.extra < 14) {
                             c.text = c.text + all; c.lastY = l.y; c.extra++
                         } else if (c != null) cur = null
                     }
@@ -453,8 +505,18 @@ internal object PdfTable {
                 if (roles.amount != null && cells.none { (it[roles.amount]?.sign ?: 0) != 0 }) add(roles to signs.map { -it })
             }
             val (finalRoles, finalSigns) = ways.firstOrNull { (r, s) -> fits(r, s) == true } ?: ways.first()
-            val fits = fits(finalRoles, finalSigns)
-            val start = start(finalRoles, finalSigns)?.let { Money(plainAmount(abs(it)), if (it < 0) -1 else 1, 0.0, 0.0) }
+            // "TOTALE 1.000,00 -58,20" under the lines: when it's what was read, no line is missing, and the balance the
+            // lines start from is worked out (some banks print an opening balance that isn't the one before their first line).
+            val moneyInRead = cells.indices.sumOf { maxOf(0L, effect(it, finalRoles, finalSigns)) }
+            val moneyOutRead = cells.indices.sumOf { minOf(0L, effect(it, finalRoles, finalSigns)) }
+            val complete = parts.any { p ->
+                total.containsMatchIn(Values.plain(p.line.text)) && p.line.words.indices.mapNotNull { amountAt(p.line.words, it)?.value }.let { v ->
+                    v.isNotEmpty() && (if (v.size == 1) v[0] == abs(moneyInRead + moneyOutRead) && rows.size > 1 else moneyInRead in v && -moneyOutRead in v)
+                }
+            }
+            val closingValue = closingBalance?.let(::signed)
+            val counted = if (complete && closingValue != null) closingValue - moneyInRead - moneyOutRead else start(finalRoles, finalSigns)
+            val start = counted?.let { Money(plainAmount(abs(it)), if (it < 0) -1 else 1, 0.0, 0.0) }
 
             val data = rows.indices.map { i ->
                 ArrayList<Any?>(n).apply {
@@ -467,13 +529,14 @@ internal object PdfTable {
             val above = listOfNotNull(start?.let { listOf<Any?>("Saldo iniziale", it.text()) }, closingBalance?.let { listOf<Any?>("Saldo finale", it.text()) })
             val guess = ColumnMapping(
                 date = 0, dateFormat = StatementDates.detect(dates, monthFirst) ?: "dmy", description = listOf(textAt),
+                status = (1 until textX.size).firstOrNull { k -> data.count { TableImport.isState(it[textAt + k]) } >= 0.6 * data.size }?.plus(textAt),
                 amount = finalRoles.amount?.plus(fixed), credit = finalRoles.credit?.plus(fixed), debit = finalRoles.debit?.plus(fixed), balance = finalRoles.balance?.plus(fixed),
             )
             return StatementTable(
                 above + listOf(header) + data, "PDF", above.size, guess,
                 // No names in the PDF: where its columns are tells one bank's layout from another's.
-                signature = "pdf:$n:" + header.joinToString("|") { Values.plain(TableImport.text(it)) }.ifBlankNames { names.money.joinToString(",") { "${(it.x1 / 10).toInt()}" } }, currency = currency(),
-            ) to fits
+                signature = "pdf:$n:" + header.joinToString("|") { Values.plain(TableImport.text(it)) }.ifBlankNames { names.money.joinToString(",") { "${(it.x1 / 10).toInt()}" } }, currency = currency(), asOf = asOf(days.maxOrNull()),
+            ) to (if (complete) true else fits(finalRoles, finalSigns))
         }
 
         /**
@@ -482,7 +545,10 @@ internal object PdfTable {
          */
         private fun textColumns(rows: List<Row>, size: Double): List<Double> {
             val start = rows.mapNotNull { r -> r.text.minOfOrNull { it.x0 } }.minOrNull() ?: 0.0
-            if (rows.size < 4) return listOf(start)
+            if (rows.size < 2) return listOf(start)
+            // With only a few movements, all of them must agree.
+            val most = if (rows.size < 4) 1.0 else 0.6
+            val many = if (rows.size < 4) 1.0 else 0.4
             val firstLines = rows.map { r -> r.text.filter { it.y == r.text.first().y } }
             val gaps = firstLines.flatMap { l -> l.zipWithNext().filter { (a, b) -> b.x0 - a.x1 > 0.7 * size }.map { it.second.x0 } }
             val found = ArrayList<Double>()
@@ -491,7 +557,7 @@ internal object PdfTable {
                 val here = firstLines.count { l -> l.any { abs(it.x0 - x) < 2 } }
                 val afterGap = gaps.count { abs(it - x) < 2 }
                 val crossed = rows.sumOf { r -> r.text.count { it.x0 < x - 2 && it.x1 > x + 2 } }
-                if (here >= 0.6 * rows.size && afterGap >= 0.4 * rows.size && crossed == 0) found += x
+                if (here >= most * rows.size && afterGap >= many * rows.size && crossed == 0) found += x
             }
             return listOf(start) + found
         }
@@ -553,7 +619,9 @@ internal object PdfTable {
                     val over = found.indices.filter { x1 > found[it].x0 - 0.6 * size && x0 < found[it].x1 + 0.6 * size }
                     val role = moneyRole(Values.plain(title))
                     fun nearest(w: PdfWord) = over.minByOrNull { abs((w.x0 + w.x1) / 2 - (found[it].x0 + found[it].x1) / 2) }!!
+                    val textColumn = (1 until textX.size).firstOrNull { abs(x0 - textX[it]) < 0.6 * size }
                     when {
+                        textColumn != null -> textNames[textColumn].append(' ').append(title)
                         // The description stands right after the amounts: its name isn't part of theirs.
                         amountsFirst && over.isNotEmpty() -> cell.forEach { w ->
                             val k = textX.indexOfLast { w.x0 > it - 0.5 * size }
@@ -664,6 +732,17 @@ internal object PdfTable {
                 val f = if (word) "text" else if (monthFirst) "mdy" else "dmy"
                 (end.year downTo end.year - 4).map(::withYear).firstOrNull { s -> StatementDates.parse(s, f)?.let { it <= end.toEpochDay() + 7 } == true } ?: withYear(end.year)
             }
+        }
+
+        /**
+         * The day the statement's final balance is about: the latest date printed anywhere in it (its period, or the
+         * day it was made), if it comes shortly after the last movement.
+         */
+        private fun asOf(last: Long?): Long? {
+            if (last == null) return null
+            val limit = minOf(today.toEpochDay() + 1, last + 45)
+            return lines.flatMap { l -> l.words.indices.mapNotNull { i -> dateAt(l.words, i)?.takeIf { !it.short }?.let { StatementDates.parse(it.raw, format(it.raw)) } } }
+                .filter { it in last..limit }.maxOrNull()
         }
 
         private fun currency(): String? {

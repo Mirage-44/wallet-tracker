@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -51,7 +52,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.wallettracker.R
 import app.wallettracker.data.AppData
+import app.wallettracker.data.Txn
 import app.wallettracker.domain.Money
+import app.wallettracker.domain.ImportPlanner
+import app.wallettracker.domain.StatementCheck
 import app.wallettracker.ui.AppViewModel
 import app.wallettracker.ui.ColorDot
 import app.wallettracker.ui.Dates
@@ -64,9 +68,10 @@ import app.wallettracker.ui.theme.LocalExtraColors
 import app.wallettracker.ui.theme.WShape
 
 /**
- * "Does the app match the bank?" (the user's request, 5 Dec 2026): for one account and one statement, the
- * bank's balance next to the app's, the bank lines missing in the app (added in one go, through the usual
- * review), and the app's entries the bank doesn't show.
+ * "Does the app match the bank?" (the user's request, 5 Dec 2026): for one account and one statement, the bank's
+ * balance next to the app's, and where every cent of the difference comes from (31 Dec 2026):
+ * lines missing in the app (added in one go, through the usual review), amounts that differ, entries the
+ * bank doesn't show, and amounts the bank counts without listing them.
  */
 @Composable
 fun StatementCheckContent(vm: AppViewModel, data: AppData, s: AppViewModel.ImportSession, modifier: Modifier, onOpenTx: (Long) -> Unit) {
@@ -99,6 +104,13 @@ fun StatementCheckContent(vm: AppViewModel, data: AppData, s: AppViewModel.Impor
                     }
                 }
                 PdfUnexplained(s.statement, currency)
+                if (check.older > 0 && account != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        pluralStringResource(R.plurals.check_older, check.older, check.older, Dates.short(check.firstDay)),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Spacer(Modifier.height(10.dp))
                 Text(stringResource(R.string.check_account), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -142,15 +154,80 @@ fun StatementCheckContent(vm: AppViewModel, data: AppData, s: AppViewModel.Impor
                         suffix = { Text(Money.symbol(currency)) }, modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                val after = check.afterAdding
-                if (check.missing.isNotEmpty() && after != null) {
+                if (diff != null && (diff != 0L || check.parts.isNotEmpty())) {
+                    Spacer(Modifier.height(10.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                    Spacer(Modifier.height(12.dp))
+                    Text(stringResource(R.string.check_parts), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                    check.parts.forEach { (part, cents) -> PartLine(part, check, cents, currency) }
+                    Spacer(Modifier.height(6.dp))
+                    Text(stringResource(R.string.check_parts_whole), style = MaterialTheme.typography.bodySmall, color = extra.income, fontWeight = FontWeight.Medium)
+                }
+                if (check.missing.isNotEmpty() && check.afterAdding == 0L) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(stringResource(R.string.check_explained, check.missing.size), style = MaterialTheme.typography.bodyMedium, color = extra.income, fontWeight = FontWeight.Medium)
+                }
+                if (check.counted.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        if (after == 0L) stringResource(R.string.check_explained, check.missing.size)
-                        else stringResource(R.string.check_still_off, app.wallettracker.ui.formatMoney(after, currency, app.wallettracker.ui.theme.LocalPrivacy.current)),
-                        style = MaterialTheme.typography.bodyMedium, color = if (after == 0L) extra.income else MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Medium,
+                        pluralStringResource(R.plurals.check_counted, check.counted.size, check.counted.size),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+        }
+
+        // The bank counts an amount it doesn't list yet, and one of the last entries is almost it: this is where to look.
+        check.likely?.let { l ->
+            item {
+                val privacy = app.wallettracker.ui.theme.LocalPrivacy.current
+                val t = l.entries.first()
+                SectionCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(40.dp).clip(CircleShape).background(orange.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Search, null, tint = orange) }
+                        Spacer(Modifier.width(12.dp))
+                        Text(stringResource(R.string.check_likely_title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        MoneyText(l.difference, currency, fontWeight = FontWeight.Bold, color = if (l.difference < 0) extra.expense else extra.income, sign = if (l.difference > 0) Sign.PLUS else Sign.NONE)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        stringResource(R.string.check_likely_text, app.wallettracker.ui.formatMoney(kotlin.math.abs(l.bank), currency, privacy), app.wallettracker.ui.formatMoney(kotlin.math.abs(l.app), currency, privacy)),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    DatedEntry(t, data) { onOpenTx(t.id) }
+                    BankAndApp(l, currency)
+                }
+            }
+        }
+
+        // The same movement, with another amount.
+        if (check.different.isNotEmpty()) {
+            item {
+                SectionCard {
+                    Text(stringResource(R.string.check_different_title, check.different.size), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.check_different_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    check.different.forEach { x ->
+                        Spacer(Modifier.height(6.dp))
+                        x.entries.forEach { t -> DatedEntry(t, data) { onOpenTx(t.id) } }
+                        BankAndApp(x, currency)
+                    }
+                }
+            }
+        }
+
+        // An amount nothing explains: what it can be, with the day and the balance to look at.
+        check.rest?.let { r ->
+            item {
+                val privacy = app.wallettracker.ui.theme.LocalPrivacy.current
+                SectionCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.check_rest_title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        MoneyText(r.amount, currency, fontWeight = FontWeight.Bold, color = if (r.amount < 0) extra.expense else extra.income, sign = if (r.amount > 0) Sign.PLUS else Sign.NONE)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(stringResource(R.string.check_rest_text, Dates.short(r.day), app.wallettracker.ui.formatMoney(r.app, currency, privacy)), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -189,17 +266,38 @@ fun StatementCheckContent(vm: AppViewModel, data: AppData, s: AppViewModel.Impor
             }
         }
 
-        // What the app has and the bank doesn't.
-        if (check.onlyInApp.isNotEmpty()) {
+        // Lines an earlier import put aside.
+        if (check.waiting.isNotEmpty()) {
             item {
-                Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
-                    Text(stringResource(R.string.check_only_app_title, check.onlyInApp.size), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(stringResource(R.string.check_only_app_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SectionCard {
+                    Text(stringResource(R.string.check_waiting_title, check.waiting.size), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.check_waiting_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(8.dp))
+                    check.waiting.forEach { l ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(Dates.short(l.date), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.width(88.dp))
+                            Text(ImportPlanner.clean(l.description), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.width(8.dp))
+                            MoneyText(l.amount, currency, color = if (l.amount < 0) extra.expense else extra.income, sign = if (l.amount > 0) Sign.PLUS else Sign.NONE)
+                        }
+                    }
                 }
             }
-            items(check.onlyInApp, key = { it.id }) { t ->
-                TxRow(t, data, onClick = { onOpenTx(t.id) })
+        }
+
+        // What the app has and the bank doesn't; the last days' ones apart, because the bank is often just late.
+        listOf(
+            Triple(check.onlyInApp, R.string.check_only_app_title, R.string.check_only_app_hint),
+            Triple(check.recent, R.string.check_recent_title, R.string.check_recent_hint),
+        ).forEach { (list, title, hint) ->
+            if (list.isEmpty()) return@forEach
+            item {
+                Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
+                    Text(stringResource(title, list.size), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
+            items(list, key = { it.id }) { t -> DatedEntry(t, data) { onOpenTx(t.id) } }
         }
         if (check.allGood) item {
             Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -208,6 +306,52 @@ fun StatementCheckContent(vm: AppViewModel, data: AppData, s: AppViewModel.Impor
                 Text(stringResource(R.string.check_all_good_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+private val orange = Color(0xFFFF8C00)
+
+/** One piece of the difference: what it is and how much. */
+@Composable
+private fun PartLine(part: StatementCheck.Part, check: StatementCheck, cents: Long, currency: String) {
+    val extra = LocalExtraColors.current
+    val label = when (part) {
+        StatementCheck.Part.MISSING -> stringResource(R.string.check_missing_title, check.missing.size)
+        StatementCheck.Part.WAITING -> stringResource(R.string.check_waiting_title, check.waiting.size)
+        StatementCheck.Part.DIFFERENT -> stringResource(R.string.check_different_title, check.different.size)
+        StatementCheck.Part.LIKELY -> stringResource(R.string.check_likely_title)
+        StatementCheck.Part.ONLY_IN_APP -> stringResource(R.string.check_only_app_title, check.onlyInApp.size)
+        StatementCheck.Part.RECENT -> stringResource(R.string.check_recent_title, check.recent.size)
+        StatementCheck.Part.REST -> stringResource(R.string.check_rest_title)
+        StatementCheck.Part.UNREAD -> stringResource(R.string.check_unread)
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.width(8.dp))
+        MoneyText(cents, currency, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = if (cents < 0) extra.expense else extra.income, sign = if (cents > 0) Sign.PLUS else Sign.NONE)
+    }
+}
+
+/** An entry with its day (and its description, when the row itself shows something else), so it can be found again. */
+@Composable
+private fun DatedEntry(t: Txn, data: AppData, onClick: () -> Unit) {
+    Column {
+        Text(
+            listOf(Dates.short(t.date), t.note).filter { it.isNotBlank() }.joinToString(" · "), Modifier.padding(horizontal = 4.dp).padding(top = 4.dp),
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+        TxRow(t, data, onClick = onClick, verticalPadding = 8.dp)
+    }
+}
+
+/** "Bank −19.60 · App −18.90" and what lies between them. */
+@Composable
+private fun BankAndApp(x: StatementCheck.Different, currency: String) {
+    val privacy = app.wallettracker.ui.theme.LocalPrivacy.current
+    fun money(c: Long) = app.wallettracker.ui.formatMoney(c, currency, privacy, if (c > 0) Sign.PLUS else Sign.NONE)
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.check_bank_and_app, money(x.bank), money(x.app)), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(money(x.difference), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = orange)
     }
 }
 

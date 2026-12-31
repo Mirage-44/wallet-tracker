@@ -30,7 +30,12 @@ data class StatementLine(
     val balanceAfter: Long? = null,
     /** The bank's own id of the line, when the file has one. */
     val ref: String? = null,
-)
+    /** Other days the line speaks of: its value date, the day of the card payment written in its text. */
+    val otherDates: List<Long> = emptyList(),
+) {
+    /** How many days from [day] to the nearest of the line's dates. */
+    fun daysFrom(day: Long): Long = minOf(abs(date - day), otherDates.minOfOrNull { abs(it - day) } ?: Long.MAX_VALUE)
+}
 
 data class Statement(
     /**
@@ -46,6 +51,8 @@ data class Statement(
     val closingBalance: Long? = null,
     /** The file's currency, when it says. */
     val currency: String? = null,
+    /** The day the closing balance is about, when the file says it; null = the day of its last line. */
+    val asOf: Long? = null,
 ) {
     /**
      * How far the lines are from the change between the two balances printed in the file: 0 = every line was read;
@@ -117,7 +124,7 @@ internal object Values {
     fun excelDay(serial: Double): Long = LocalDate.of(1899, 12, 30).plusDays(serial.toLong()).toEpochDay()
 
     /**
-     * A number cell, or text like "1.234,56 €", "-24.68", "1,234.50", "(12.50)", "12,50-", "1'234.50", "12.50 DR".
+     * A number cell, or text like "1.234,56 €", "-12.75", "1,234.50", "(12.50)", "12,50-", "1'234.50", "12.50 DR".
      * [decimalComma]: what the column uses (true = "12,50"), null = decide from this value.
      */
     fun number(v: Any?, decimalComma: Boolean? = null): Double? = when (v) {

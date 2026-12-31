@@ -1004,12 +1004,33 @@
     <string name="check_bank_missing">This file doesn\'t give the bank\'s balance. To compare it, type it here (it\'s on the statement).</string>
     <string name="check_bank_type">Bank balance on %1$s</string>
     <string name="check_explained">Adding these %1$d lines makes the balance match the bank\'s ✓</string>
-    <string name="check_still_off">Even with them a difference of %1$s is left: look at the entries that are only in the app.</string>
+    <string name="check_parts">Where the difference comes from</string>
+    <string name="check_parts_whole">Together they make the whole difference, to the cent ✓</string>
+    <string name="check_likely_title">Probably here: a different amount</string>
+    <string name="check_likely_text">The bank\'s balance already includes %1$s that the statement doesn\'t list yet. The closest entry in the app is this one, logged as %2$s: it\'s probably the same payment. Check the receipt or your bank\'s app, then tap it to correct it.</string>
+    <string name="check_different_title">Different amount (%1$d)</string>
+    <string name="check_different_hint">The same movement, but the amount isn\'t the same. Tap to correct it.</string>
+    <string name="check_bank_and_app">Bank %1$s · App %2$s</string>
+    <string name="check_rest_title">Not listed in the statement</string>
+    <string name="check_rest_text">No line of the statement explains this amount. Either the bank already counts it without listing it yet (it happens with the last days\' payments: check again in a few days), or the two balances were already different on %1$s, when the comparison starts (in the app: %2$s).</string>
+    <string name="check_waiting_title">Set aside by an import (%1$d)</string>
+    <string name="check_waiting_hint">Lines of an earlier import that are in «To handle» or that you left out: they aren\'t in the balance.</string>
+    <string name="check_recent_title">Maybe not at the bank yet (%1$d)</string>
+    <string name="check_recent_hint">Entries of the last days that the statement doesn\'t list: they usually arrive after a few days.</string>
+    <string name="check_unread">Lines not read in the PDF</string>
+    <plurals name="check_counted">
+        <item quantity="one">%1$d entry of the last days isn\'t listed yet, but the bank\'s balance already includes it.</item>
+        <item quantity="other">%1$d entries of the last days aren\'t listed yet, but the bank\'s balance already includes them.</item>
+    </plurals>
+    <plurals name="check_older">
+        <item quantity="one">%1$d older line isn\'t compared: the account starts on %2$s in the app.</item>
+        <item quantity="other">%1$d older lines aren\'t compared: the account starts on %2$s in the app.</item>
+    </plurals>
     <string name="check_missing_title">Missing in the app (%1$d)</string>
     <string name="check_missing_hint">On the statement but not among your entries</string>
     <string name="check_show_all">Show all (%1$d)</string>
     <string name="check_only_app_title">Only in the app (%1$d)</string>
-    <string name="check_only_app_hint">Entries of these days that the bank doesn\'t show: maybe logged twice, on the wrong account, with another amount, or not at the bank yet. Tap to check.</string>
+    <string name="check_only_app_hint">Entries of these days that the bank doesn\'t show: maybe logged twice or on the wrong account. Tap to check.</string>
     <string name="check_all_good_text">Every line of the statement is in the app and the balance is the same.</string>
     <plurals name="check_lines">
         <item quantity="one">%1$d line</item>
@@ -1020,7 +1041,7 @@
         <item quantity="other">Add the %1$d missing lines</item>
     </plurals>
     <string name="guide_check_title">Find forgotten expenses (check against a statement)</string>
-    <string name="guide_check_body">1. Download the statement from your bank\'s website or app: the PDF is fine too (a scan or a photo isn\'t).\n2. Settings → Import → \"Check against a statement\" and choose the file.\n3. Pick the account: the app puts the bank\'s balance next to its own and shows the lines that are missing.\n4. \"Add the missing lines\" takes them to the usual review (categories), then saves them.\n5. Entries \"only in the app\" are worth a look: maybe doubled or on the wrong account.</string>
+    <string name="guide_check_body">1. Download the statement from your bank\'s website or app: the PDF is fine too (a scan or a photo isn\'t).\n2. Settings → Import → \"Check against a statement\" and choose the file.\n3. Pick the account: the app puts the bank\'s balance next to its own and shows the lines that are missing.\n4. \"Add the missing lines\" takes them to the usual review (categories), then saves them.\n5. \"Where the difference comes from\" splits it to the cent: missing lines, different amounts, entries only in the app (maybe doubled or on the wrong account) and amounts the bank already counts without listing them.</string>
     <string name="keypad_delete">Delete (hold: everything)</string>
     <string name="keypad_done">Done</string>
     <string name="show_main_equivalent">Show the %1$s equivalent</string>

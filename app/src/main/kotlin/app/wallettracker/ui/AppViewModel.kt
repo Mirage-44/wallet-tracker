@@ -353,14 +353,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** From the check: the lines missing in the app go to the usual review (categories, then import). */
     fun addMissingFromCheck() {
         val s = importSession.value ?: return
-        importSession.value = s.copy(check = false, lines = s.lines.filter { it.duplicateOf == null }.map { it.copy(include = true) })
+        val missing = statementCheck()?.missing ?: return
+        importSession.value = s.copy(check = false, lines = missing.map { it.copy(include = true, duplicateOf = null) })
     }
 
     /** The check for the file being looked at ([bankTyped]: the bank's balance the user typed, if the file has none). */
     fun statementCheck(bankTyped: Long? = null): StatementCheck? {
         val s = importSession.value ?: return null
-        val days = s.statement.lines.filter { !it.pending }.map { it.date }
-        return StatementCheck.of(data.value, s.plan, if (days.isEmpty()) null else days.min()..days.max(), bankTyped)
+        return StatementCheck.of(data.value, s.statement, s.plan, bankTyped)
     }
 
     // ----- "Da gestire" -----

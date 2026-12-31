@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.7.1
+
+- **The statement check now explains the whole difference**: "Where the difference comes from" splits it into pieces that always add up to the cent: lines missing in the app, the same movement with a different amount, entries that are only in the app, last days' entries that may not be at the bank yet, and amounts the bank already counts without listing them.
+- **Amounts the bank counts but doesn't list yet**: when one of your last entries is almost that amount, the app points at it, with the bank's amount next to yours. If it's exactly the same, it isn't reported as a difference.
+- **The comparison goes up to the statement's own date**, not only to its last line, so entries typed after that line count too.
+- **Fewer false alarms**: a card payment that reaches the bank days later is matched by the day it was really made; a bill and its fee on two lines match one entry (and the other way round); transfers are matched too; lines from before the account was in the app aren't called missing.
+- **PDF statements with the amounts in the middle of the line** (followed by columns like notes or categories) are read correctly: 2.7.0 read them wrong. The "TOTAL" line at the end is used to make sure that no line is missing.
+- Each entry pointed at shows its day and description.
+- No database change: your data and backups stay exactly as before.
+
 ## 2.7.0
 
 - **PDF statements**: "Check against a statement" and "Import bank statement" now open your bank's PDF too, not only CSV, Excel and the other bank formats. The app finds the dates, descriptions, amounts and balances on the page; the first time you confirm the columns, then it remembers that bank's layout.
